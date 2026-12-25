@@ -21,6 +21,7 @@ use tokio::task::JoinSet;
 const PLAN_FILE: &str = "plan";
 /// Potongan terenkripsi harus muat di memori.
 const MAX_ENCRYPTED: usize = 256 * 1024 * 1024;
+const COPY_BUFFER: usize = 1024 * 1024;
 
 pub(crate) async fn run(ctx: Arc<Context>, d: &mut Download, reporter: &impl Reporter) -> Result<Outcome> {
     if !ctx.ffmpeg.is_file() {
@@ -47,6 +48,11 @@ pub(crate) async fn run(ctx: Arc<Context>, d: &mut Download, reporter: &impl Rep
     let mut jobs = Vec::new();
     let mut bytes = 0;
     for (track, fragments) in plan.tracks.iter().enumerate() {
+        // Trek yang sudah disatukan (penggabungan sebelumnya terputus) tidak diunduh lagi.
+        if let Ok(joined) = std::fs::metadata(dir.join(track_name(track))) {
+            bytes += joined.len();
+            continue;
+        }
         for (index, fragment) in fragments.iter().enumerate() {
             let path = dir.join(fragment_name(track, index));
             match std::fs::metadata(&path) {
@@ -120,6 +126,10 @@ fn prepare(d: &mut Download, plan: &Plan) -> Result<()> {
     d.named = true;
     std::fs::write(d.part_path().join(PLAN_FILE), plan.fingerprint())?;
     Ok(())
+}
+
+fn track_name(track: usize) -> String {
+    format!("{track}.track")
 }
 
 fn fragment_name(track: usize, index: usize) -> String {
@@ -261,6 +271,33 @@ impl Shared {
     }
 }
 
+/// Menyatukan potongan satu trek menjadi satu file. Potongan dibuka satu per satu, karena stream
+/// panjang punya ribuan potongan sedangkan sistem membatasi jumlah file terbuka (macOS: 256).
+async fn join(dir: &Path, track: usize, count: usize) -> Result<()> {
+    let joined = dir.join(track_name(track));
+    if !joined.is_file() {
+        let temporary = joined.with_extension("tmp");
+        let mut output = tokio::fs::File::create(&temporary).await?;
+        for index in 0..count {
+            let input = tokio::fs::File::open(dir.join(fragment_name(track, index))).await?;
+            let mut input = tokio::io::BufReader::with_capacity(COPY_BUFFER, input);
+            tokio::io::copy_buf(&mut input, &mut output).await?;
+        }
+        output.flush().await?;
+        output.sync_data().await?;
+        drop(output);
+        tokio::fs::rename(&temporary, &joined).await?;
+    }
+    // Baru dihapus setelah trek utuh di disk, supaya ruang yang terpakai tidak berlipat tiga.
+    for index in 0..count {
+        match tokio::fs::remove_file(dir.join(fragment_name(track, index))).await {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 /// Menggabungkan semua trek dengan `-c copy`.
 async fn mux(ffmpeg: &Path, dir: &Path, plan: &Plan, output: &Path) -> Result<()> {
     let mut command = tokio::process::Command::new(ffmpeg);
@@ -271,9 +308,8 @@ async fn mux(ffmpeg: &Path, dir: &Path, plan: &Plan, output: &Path) -> Result<()
         command.arg("-copyts");
     }
     for (track, fragments) in plan.tracks.iter().enumerate() {
-        let list: String = (0..fragments.len()).map(|index| fragment_name(track, index) + "\n").collect();
-        std::fs::write(dir.join(format!("{track}.txt")), list)?;
-        command.args(["-protocol_whitelist", "file,concatf", "-i", &format!("concatf:{track}.txt")]);
+        join(dir, track, fragments.len()).await?;
+        command.args(["-i", &track_name(track)]);
     }
     if plan.tracks.len() > 1 {
         command.args(["-map", "0:v", "-map", "1:a", "-avoid_negative_ts", "make_zero"]);
