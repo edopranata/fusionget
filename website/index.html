@@ -62,7 +62,27 @@ footer.band{padding-block:32px;display:flex;flex-wrap:wrap;gap:10px 32px}
 footer span{margin-right:auto}
 @media(max-width:640px){nav a{display:none}.cap label{margin-left:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(prefers-reduced-motion:no-preference){
+  .go a,nav button{transition:transform .2s,box-shadow .2s,background-color .2s}
+  .go a:hover{transform:translateY(-3px);box-shadow:0 8px 0 -3px #0003}
+  .go a:active{transform:none;box-shadow:none}
+  nav button:hover{background:#ffffff1f}
+  .file i.new{animation:take .7s ease-out}
+  .js .hero nav,.js h1,.js .lead,.js .go{animation:rise .8s cubic-bezier(.2,.8,.2,1) both}
+  .js h1{animation-delay:.08s}.js .lead{animation-delay:.2s}.js .go{animation-delay:.32s}
+  .js .file{animation:open 1s .35s cubic-bezier(.7,0,.2,1) both}
+  .js .show{opacity:0;transform:translateY(28px);transition:opacity .7s var(--d,0s),transform .8s var(--d,0s) cubic-bezier(.2,.8,.2,1)}
+  .js .app img.show{transform:translateY(60px) scale(.96)}
+  .js .show.in,.js .app img.show.in{opacity:1;transform:none}
+  .js .facts li{border-color:light-dark(#0d242326,#e6f1f026);position:relative}
+  .js .facts li::before{content:"";position:absolute;top:-2px;left:0;width:100%;height:2px;background:light-dark(var(--teal),var(--mint));transform:scaleX(0);transform-origin:left;transition:transform 1.4s var(--d,0s) cubic-bezier(.3,0,.2,1)}
+  .js .facts li.in::before{transform:none}
+}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}}
+@keyframes open{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes take{from{background:#fff;box-shadow:0 0 0 6px #ffc94d99}}
 </style>
+<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
 <header class="hero band">
@@ -138,17 +158,31 @@ npm run tauri build</code></pre>
     try { localStorage.setItem("lang", root.lang); } catch {}
   };
 
+  // Muncul saat digulir. Tanpa JavaScript, semua isi tetap terlihat.
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add("in");
+      seen.unobserve(e.target);
+    }
+  }, { rootMargin: "0px 0px -8% 0px" });
+  document.querySelectorAll("main h2, main section > p, .split p, .facts li, .app img, pre").forEach((el) => {
+    if (el.matches(".facts li")) el.style.setProperty("--d", ([...el.parentNode.children].indexOf(el) % 3) * 0.12 + "s");
+    el.classList.add("show");
+    seen.observe(el);
+  });
+
   // Aturan yang sama dengan engine: ambil separuh sisa dari bagian terbesar.
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   let parts, hold;
-  const speed = () => 1.2 + Math.random() * 3.2;
+  const speed = () => 0.5 + Math.random() * 1.3;
   function reset() {
     const n = +$("n").value;
     $("nv").value = n;
     hold = 0;
     parts = Array.from({ length: n }, (_, i) => ({ start: i * 100 / n, at: i * 100 / n, end: (i + 1) * 100 / n, v: speed() }));
     $("file").replaceChildren();
-    for (let i = 0; i < 70; i++) step(0.05);
+    for (let i = still.matches ? 130 : 20; i > 0; i--) step(0.05);
     draw();
   }
   function step(dt) {
@@ -167,7 +201,8 @@ npm run tauri build</code></pre>
     const box = $("file");
     parts.forEach((p, i) => {
       const bar = box.children[i] ?? box.appendChild(document.createElement("i"));
-      bar.className = (p.taken ? "new " : "") + (p.at >= p.end ? "done" : "");
+      const look = (p.taken ? "new " : "") + (p.at >= p.end ? "done" : "");
+      if (bar.className !== look) bar.className = look;
       bar.style.left = p.start + "%";
       bar.style.width = p.at - p.start + "%";
     });
