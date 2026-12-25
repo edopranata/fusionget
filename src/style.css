@@ -1,3 +1,5 @@
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 :root {
   color-scheme: light dark;
   --bg: light-dark(#ffffff, #17191d);
@@ -171,5 +173,6 @@ dialog select { appearance: none; -webkit-appearance: none; padding-right: 32px;
 .select .lucide { position: absolute; right: 9px; top: 10px; color: var(--muted); pointer-events: none; }
 dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
 .row { display: flex; gap: 8px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 14px; }
 .break { overflow-wrap: anywhere; }
 small { color: var(--muted); }

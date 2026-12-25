@@ -70,6 +70,8 @@ export const en = {
   maxActive: "Simultaneous downloads",
   speedLimit: "Total speed limit (KB/s)",
   speedLimitHint: "Enter 0 for no limit.",
+  theme: "Theme",
+  themes: { system: "Same as system", light: "Light", dark: "Dark" },
   language: "Language",
   languageAuto: "Same as system",
   save: "Save",

@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Izin minimum untuk jendela utama",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": ["core:default", "core:window:allow-set-theme", "dialog:allow-open"]
 }

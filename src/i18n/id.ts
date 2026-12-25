@@ -72,6 +72,8 @@ export const id: Messages = {
   maxActive: "Unduhan bersamaan",
   speedLimit: "Batas kecepatan total (KB/dtk)",
   speedLimitHint: "Isi 0 untuk tanpa batas.",
+  theme: "Tema",
+  themes: { system: "Ikuti sistem", light: "Terang", dark: "Gelap" },
   language: "Bahasa",
   languageAuto: "Ikuti sistem",
   save: "Simpan",
