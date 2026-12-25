@@ -1,0 +1,88 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commands;
+mod tray;
+
+use fusionget_core::{Event, Manager};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager as _, RunEvent, WindowEvent};
+use tokio::sync::broadcast::error::RecvError;
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show_window(app)))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::list_downloads,
+            commands::add_download,
+            commands::pause_download,
+            commands::resume_download,
+            commands::restart_download,
+            commands::remove_download,
+            commands::pause_all,
+            commands::resume_all,
+            commands::get_settings,
+            commands::update_settings,
+            commands::open_file,
+            commands::reveal_file,
+        ])
+        .setup(|app| {
+            let data_dir = app.path().app_local_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            let default_dir = app.path().download_dir().or_else(|_| app.path().home_dir())?;
+            let manager = Manager::open(&data_dir.join("fusionget.db"), default_dir)?;
+            app.manage(manager.clone());
+            tray::create(app.handle())?;
+
+            let handle = app.handle().clone();
+            let mut events = manager.subscribe();
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = manager.start() {
+                    eprintln!("gagal menjalankan antrean: {e}");
+                }
+                loop {
+                    let sent = match events.recv().await {
+                        Ok(Event::Updated(download)) => handle.emit("download-updated", download),
+                        Ok(Event::Removed(id)) => handle.emit("download-removed", id),
+                        Ok(Event::Progress(progress)) => handle.emit("download-progress", progress),
+                        // Ada event yang terlewat; minta UI memuat ulang daftar.
+                        Err(RecvError::Lagged(_)) => handle.emit("downloads-stale", ()),
+                        Err(RecvError::Closed) => break,
+                    };
+                    if let Err(e) = sent {
+                        eprintln!("gagal mengirim event ke UI: {e}");
+                    }
+                }
+            });
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Menutup jendela hanya menyembunyikannya; keluar lewat menu tray.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("gagal menjalankan FusionGet")
+        .run(|app, event| match event {
+            RunEvent::Exit => {
+                let manager = app.state::<Manager>().inner().clone();
+                tauri::async_runtime::block_on(async move {
+                    let _ = tokio::time::timeout(Duration::from_secs(5), manager.shutdown()).await;
+                });
+            }
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => show_window(app),
+            _ => {}
+        });
+}
+
+fn show_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}

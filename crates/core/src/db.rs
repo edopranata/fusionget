@@ -1,0 +1,188 @@
+use crate::error::Result;
+use crate::model::{Download, Segment, Settings, Status};
+use rusqlite::{params, Connection, OptionalExtension, Row};
+use std::path::{Path, PathBuf};
+
+pub(crate) struct Db {
+    conn: Connection,
+}
+
+const SCHEMA_V1: &str = "
+CREATE TABLE downloads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL,
+    file_name TEXT NOT NULL,
+    named INTEGER NOT NULL DEFAULT 0,
+    dir TEXT NOT NULL,
+    total INTEGER,
+    downloaded INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    error TEXT,
+    resumable INTEGER NOT NULL DEFAULT 0,
+    prepared INTEGER NOT NULL DEFAULT 0,
+    connections INTEGER NOT NULL,
+    etag TEXT,
+    last_modified TEXT,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+);
+CREATE TABLE segments (
+    download_id INTEGER NOT NULL REFERENCES downloads(id) ON DELETE CASCADE,
+    start INTEGER NOT NULL,
+    current INTEGER NOT NULL,
+    end INTEGER NOT NULL,
+    PRIMARY KEY (download_id, start)
+) WITHOUT ROWID;
+CREATE TABLE settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    dir TEXT NOT NULL,
+    connections INTEGER NOT NULL,
+    max_active INTEGER NOT NULL,
+    speed_limit INTEGER NOT NULL
+);
+PRAGMA user_version = 1;
+";
+
+impl Db {
+    pub fn open(path: &Path) -> Result<Self> {
+        let mut conn = Connection::open(path)?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "foreign_keys", true)?;
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if version == 0 {
+            let tx = conn.transaction()?;
+            tx.execute_batch(SCHEMA_V1)?;
+            tx.commit()?;
+        }
+        // Unduhan yang terputus karena aplikasi tertutup kembali ke antrean.
+        conn.execute("UPDATE downloads SET status='queued' WHERE status='downloading'", [])?;
+        Ok(Self { conn })
+    }
+
+    pub fn insert(&mut self, d: &mut Download) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO downloads (url, file_name, dir, status, connections, created_at, named)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![d.url, d.file_name, d.dir.to_string_lossy(), d.status.as_str(), d.connections, d.created_at, d.named],
+        )?;
+        d.id = self.conn.last_insert_rowid();
+        Ok(())
+    }
+
+    pub fn save(&mut self, d: &Download) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "UPDATE downloads SET file_name=?2, total=?3, downloaded=?4, status=?5, error=?6,
+             resumable=?7, prepared=?8, etag=?9, last_modified=?10, completed_at=?11, named=?12 WHERE id=?1",
+            params![
+                d.id, d.file_name, d.total, d.downloaded, d.status.as_str(), d.error,
+                d.resumable, d.prepared, d.etag, d.last_modified, d.completed_at, d.named
+            ],
+        )?;
+        write_segments(&tx, d.id, &d.segments)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn save_progress(&mut self, id: i64, downloaded: u64, segments: &[Segment]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        tx.execute("UPDATE downloads SET downloaded=?2 WHERE id=?1", params![id, downloaded])?;
+        write_segments(&tx, id, segments)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn get(&self, id: i64) -> Result<Option<Download>> {
+        let found = self
+            .conn
+            .query_row("SELECT * FROM downloads WHERE id=?1", [id], read_download)
+            .optional()?;
+        found.map(|d| self.with_segments(d)).transpose()
+    }
+
+    pub fn list(&self) -> Result<Vec<Download>> {
+        let mut statement = self.conn.prepare("SELECT * FROM downloads ORDER BY id DESC")?;
+        let rows = statement.query_map([], read_download)?.collect::<rusqlite::Result<Vec<_>>>()?;
+        rows.into_iter().map(|d| self.with_segments(d)).collect()
+    }
+
+    pub fn next_queued(&self) -> Result<Option<Download>> {
+        let id = self
+            .conn
+            .query_row("SELECT id FROM downloads WHERE status='queued' ORDER BY id LIMIT 1", [], |r| r.get(0))
+            .optional()?;
+        id.map_or(Ok(None), |id| self.get(id))
+    }
+
+    pub fn delete(&mut self, id: i64) -> Result<()> {
+        self.conn.execute("DELETE FROM downloads WHERE id=?1", [id])?;
+        Ok(())
+    }
+
+    pub fn settings(&self) -> Result<Option<Settings>> {
+        Ok(self
+            .conn
+            .query_row("SELECT dir, connections, max_active, speed_limit FROM settings", [], |r| {
+                Ok(Settings {
+                    dir: PathBuf::from(r.get::<_, String>(0)?),
+                    connections: r.get(1)?,
+                    max_active: r.get(2)?,
+                    speed_limit: r.get(3)?,
+                })
+            })
+            .optional()?)
+    }
+
+    pub fn save_settings(&mut self, s: &Settings) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO settings (id, dir, connections, max_active, speed_limit)
+             VALUES (1, ?1, ?2, ?3, ?4)",
+            params![s.dir.to_string_lossy(), s.connections, s.max_active, s.speed_limit],
+        )?;
+        Ok(())
+    }
+
+    fn with_segments(&self, mut d: Download) -> Result<Download> {
+        let mut statement = self
+            .conn
+            .prepare_cached("SELECT start, current, end FROM segments WHERE download_id=?1 ORDER BY start")?;
+        d.segments = statement
+            .query_map([d.id], |r| {
+                Ok(Segment { start: r.get(0)?, current: r.get(1)?, end: r.get(2)? })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(d)
+    }
+}
+
+fn write_segments(conn: &Connection, id: i64, segments: &[Segment]) -> Result<()> {
+    conn.execute("DELETE FROM segments WHERE download_id=?1", [id])?;
+    let mut statement =
+        conn.prepare_cached("INSERT INTO segments (download_id, start, current, end) VALUES (?1, ?2, ?3, ?4)")?;
+    for s in segments {
+        statement.execute(params![id, s.start, s.current, s.end])?;
+    }
+    Ok(())
+}
+
+fn read_download(r: &Row) -> rusqlite::Result<Download> {
+    Ok(Download {
+        id: r.get("id")?,
+        url: r.get("url")?,
+        file_name: r.get("file_name")?,
+        dir: PathBuf::from(r.get::<_, String>("dir")?),
+        total: r.get("total")?,
+        downloaded: r.get("downloaded")?,
+        status: Status::parse(&r.get::<_, String>("status")?),
+        error: r.get("error")?,
+        resumable: r.get("resumable")?,
+        prepared: r.get("prepared")?,
+        named: r.get("named")?,
+        connections: r.get("connections")?,
+        etag: r.get("etag")?,
+        last_modified: r.get("last_modified")?,
+        created_at: r.get("created_at")?,
+        completed_at: r.get("completed_at")?,
+        segments: Vec::new(),
+    })
+}
