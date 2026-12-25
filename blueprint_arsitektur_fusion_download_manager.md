@@ -1,6 +1,6 @@
 # FusionGet (Fusion Download Manager) — Architecture & Development Blueprint
 
-Dokumen ini adalah panduan arsitektur teknis untuk membangun **FusionGet**, sebuah aplikasi *download manager* desktop bergaya IDM yang ringan, cepat, dan dibangun **tanpa `yt-dlp`**, menggunakan **Rust**, **Tauri v2**, **Vue 3**, dan **Ekstensi Browser (Chrome/Edge Manifest V3)**.
+Dokumen ini adalah panduan arsitektur teknis untuk membangun **FusionGet**, sebuah aplikasi *download manager* desktop yang ringan, cepat, dan dibangun **tanpa alat pengunduh pihak ketiga**, menggunakan **Rust**, **Tauri v2**, **Vue 3**, dan **Ekstensi Browser (Chrome/Edge Manifest V3)**.
 
 ---
 
@@ -154,5 +154,5 @@ Versi terkini ada di `Cargo.toml` dan `package.json`. Tauri tetap di versi 2 sel
 4. **Tahap 4 — Deteksi video, HLS/DASH, dan FFmpeg (selesai).**
 5. **Tahap 5 — Rilis:** tanda tangan kode (Apple Developer, sertifikat Windows) dan pembaruan otomatis.
 
-**Di luar cakupan:** extractor YouTube. Proteksinya sering berubah, pengunduhan umumnya melanggar ketentuan layanan,
+**Di luar cakupan:** extractor untuk situs tertentu. Proteksinya sering berubah, pengunduhan umumnya melanggar ketentuan layanan,
 dan ekstensinya berisiko ditolak Chrome Web Store.

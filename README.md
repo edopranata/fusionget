@@ -27,7 +27,7 @@ The packages have no Apple or Microsoft certificate yet, so the system warns you
 - List, table and card views, a detail panel with a speed graph, and a mini window that stays on top.
 - Light and dark themes. Interface in English and Indonesian.
 
-Not supported: DRM-protected video, live streams, and YouTube.
+Not supported: live streams, DRM-protected video, and sites that block downloading.
 
 ## Build
 

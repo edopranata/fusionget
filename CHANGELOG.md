@@ -45,4 +45,4 @@ First public release. This is an early version: please report problems.
   - **macOS:** open FusionGet once, then go to System Settings › Privacy & Security and choose *Open Anyway*.
   - **Windows:** in the SmartScreen window choose *More info › Run anyway*.
 - The extension is not in the Chrome Web Store yet. Unzip `fusionget-extension-0.1.0.zip`, open `chrome://extensions`, turn on *Developer mode* and choose *Load unpacked*.
-- Not supported: DRM-protected video, live streams and YouTube.
+- Not supported: live streams, DRM-protected video and sites that block downloading.
