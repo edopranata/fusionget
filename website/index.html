@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FusionGet: open-source download manager</title>
+<meta name="description" content="Open-source download manager for the desktop. Splits a file across several connections and resumes safely, even after a crash.">
+<meta property="og:title" content="FusionGet">
+<meta property="og:description" content="Open-source desktop download manager with multi-connection downloads and crash-safe resume.">
+<meta property="og:image" content="https://edopranata.github.io/fusionget/screenshot.png">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1716);--ink:light-dark(#0d2423,#e6f1f0);--muted:light-dark(#4a6160,#a3b9b7);
+--line:light-dark(#cfdcdb,#29403e);--teal:#0b5c5c;--deep:#073f40;--mint:#7fe3dc;--sun:#ffc94d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+html[lang=en] [data-l=id],html[lang=id] [data-l=en]{display:none}
+.band{padding-block:clamp(48px,7vw,96px);padding-inline:max(20px,calc((100vw - 1160px)/2))}
+h1,h2{font-stretch:118%;font-weight:750;line-height:1.05;letter-spacing:-.015em;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,6.4vw,68px);max-width:19ch}
+h2{font-size:clamp(28px,3.6vw,42px);max-width:22ch}
+h3{font-size:19px;margin:0 0 4px}
+p{margin:0;max-width:62ch}
+a{color:inherit;text-underline-offset:3px}
+img{display:block;max-width:100%;height:auto}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.hero{background:var(--teal);color:#fff;padding-block:20px 0}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;margin-bottom:clamp(44px,7vw,88px)}
+nav b{display:flex;align-items:center;gap:10px;margin-right:auto;font-size:19px}
+nav a,nav button{padding:10px 0;text-decoration:none}
+nav a:hover{text-decoration:underline}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+nav button{border:1px solid #ffffff80;border-radius:6px;padding:7px 12px}
+.lead{margin-top:20px;font-size:clamp(18px,2vw,21px);color:#d9eeec}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.go a{padding:12px 20px;border-radius:7px;text-decoration:none;font-weight:650;border:1.5px solid #ffffff90}
+.go a:first-child{background:var(--sun);border-color:var(--sun);color:#2b1f00}
+.sim{margin-top:clamp(44px,6vw,72px);margin-inline:calc(-1*max(20px,(100vw - 1160px)/2));background:var(--deep)}
+.file{position:relative;height:clamp(130px,19vw,220px);background:#052e2f;overflow:hidden}
+.file i{position:absolute;inset-block:0;background:var(--mint);border-right:4px solid #fff}
+.file i.new{background:var(--sun)}
+.file i.done{border-right:1px solid var(--teal)}
+.cap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:14px max(20px,calc((100vw - 1160px)/2));font-size:15px;color:#d9eeec}
+.cap output{font-variant-numeric:tabular-nums;color:#fff;font-weight:650}
+.cap label{display:flex;align-items:center;gap:10px;margin-left:auto}
+input{accent-color:var(--sun);width:130px;height:32px}
+.app p{margin:14px 0 32px;color:var(--muted)}
+.app img{border-radius:12px;border:1px solid var(--line);width:100%}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:32px 48px;margin:36px 0 0;padding:0;list-style:none}
+.facts li{border-top:2px solid currentColor;padding-top:14px}
+.facts p{font-size:16px;opacity:.85}
+.alt{background:light-dark(#dff1ef,#10302f)}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:36px 64px;align-items:start}
+.split p{margin-top:14px}
+pre{margin:0;padding:22px;overflow-x:auto;border-radius:10px;background:var(--deep);color:#e9fffd;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace}
+footer{background:var(--deep);color:#d9eeec;font-size:15px}
+footer.band{padding-block:32px;display:flex;flex-wrap:wrap;gap:10px 32px}
+footer span{margin-right:auto}
+@media(max-width:640px){nav a{display:none}.cap label{margin-left:0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="hero band">
+  <nav>
+    <b><img src="icon.svg" width="34" height="34" alt="">FusionGet</b>
+    <a href="#features"><span data-l="en">Features</span><span data-l="id">Fitur</span></a>
+    <a href="#build"><span data-l="en">Build</span><span data-l="id">Bangun</span></a>
+    <a href="https://github.com/edopranata/fusionget">GitHub</a>
+    <button id="lang" type="button"><span data-l="en" lang="id">Bahasa Indonesia</span><span data-l="id" lang="en">English</span></button>
+  </nav>
+  <h1><span data-l="en">Every connection keeps working until the file is done</span><span data-l="id">Semua koneksi bekerja sampai file selesai</span></h1>
+  <p class="lead"><span data-l="en">FusionGet is an open-source download manager for the desktop. It splits a file into parts, downloads them together and resumes safely, even after a crash.</span><span data-l="id">FusionGet adalah download manager desktop open source. File dibagi menjadi beberapa bagian, diunduh bersamaan, dan bisa dilanjutkan dengan aman, bahkan setelah aplikasi mati mendadak.</span></p>
+  <div class="go">
+    <a href="https://github.com/edopranata/fusionget"><span data-l="en">View on GitHub</span><span data-l="id">Lihat di GitHub</span></a>
+    <a href="#build"><span data-l="en">Build it yourself</span><span data-l="id">Bangun sendiri</span></a>
+  </div>
+  <div class="sim">
+    <div class="file" id="file" aria-hidden="true"></div>
+    <div class="cap">
+      <span><span data-l="en">Simulation of one file. Yellow parts were taken over by a connection that finished early.</span><span data-l="id">Simulasi satu file. Bagian kuning diambil alih koneksi yang selesai lebih dulu.</span></span>
+      <output id="pct">0%</output>
+      <label for="n"><span data-l="en">Connections</span><span data-l="id">Koneksi</span> <input id="n" type="range" min="1" max="16" value="8"><output id="nv">8</output></label>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="app band">
+  <h2><span data-l="en">See what each part is doing</span><span data-l="id">Lihat kerja setiap bagian</span></h2>
+  <p><span data-l="en">Progress is drawn where the data sits in the file. The interface is currently in Indonesian; sample data shown.</span><span data-l="id">Progres digambar sesuai letak datanya di dalam file. Data pada gambar hanya contoh.</span></p>
+  <img src="screenshot.png" width="2000" height="1140" alt="FusionGet: daftar unduhan dengan progres per segmen / download list with per-segment progress">
+</section>
+
+<section id="features" class="alt band">
+  <h2><span data-l="en">An interrupted download can pick up where it stopped</span><span data-l="id">Unduhan yang terputus bisa dilanjutkan</span></h2>
+  <ul class="facts">
+    <li><h3><span data-l="en">Crash-safe resume</span><span data-l="id">Lanjut setelah crash</span></h3><p><span data-l="en">Data reaches the disk before its position is recorded, so a restart continues from a point that really exists.</span><span data-l="id">Data ditulis ke disk sebelum posisinya dicatat, sehingga unduhan dilanjutkan dari titik yang memang sudah tersimpan.</span></p></li>
+    <li><h3><span data-l="en">No mixed versions</span><span data-l="id">Versi file tidak tercampur</span></h3><p><span data-l="en">If the server reports that the file has changed, FusionGet stops and tells you instead of joining two versions.</span><span data-l="id">Jika server menunjukkan file sudah berubah, FusionGet berhenti dan memberi tahu, bukan menggabungkan dua versi.</span></p></li>
+    <li><h3><span data-l="en">Adapts to the server</span><span data-l="id">Menyesuaikan dengan server</span></h3><p><span data-l="en">Uses fewer connections when a server refuses more, and falls back to one when it can't send parts.</span><span data-l="id">Mengurangi koneksi saat server menolak, dan memakai satu koneksi bila server tidak bisa mengirim per bagian.</span></p></li>
+    <li><h3><span data-l="en">Queue and speed limit</span><span data-l="id">Antrean dan batas kecepatan</span></h3><p><span data-l="en">Choose how many downloads run together and how much bandwidth they may share.</span><span data-l="id">Atur berapa unduhan yang berjalan bersamaan dan total kecepatan yang boleh dipakai.</span></p></li>
+    <li><h3><span data-l="en">Stays in the tray</span><span data-l="id">Tetap jalan di tray</span></h3><p><span data-l="en">Close the window and downloads continue. Pause or resume all of them from the tray menu.</span><span data-l="id">Tutup jendelanya, unduhan tetap berjalan. Jeda atau lanjutkan semuanya dari menu tray.</span></p></li>
+    <li><h3><span data-l="en">Next: browser extension</span><span data-l="id">Berikutnya: ekstensi browser</span></h3><p><span data-l="en">Planned, not available yet: hand over downloads from Chrome and Edge, then HLS and DASH streams.</span><span data-l="id">Direncanakan, belum tersedia: mengambil alih unduhan dari Chrome dan Edge, lalu stream HLS dan DASH.</span></p></li>
+  </ul>
+</section>
+
+<section id="build" class="band split">
+  <div>
+    <h2><span data-l="en">Early version, build from source</span><span data-l="id">Versi awal, bangun dari kode sumber</span></h2>
+    <p><span data-l="en">Version 0.1 has been tested on macOS. Windows and Linux are supported targets, but the app has not been tried on real machines there yet. There are no signed installers so far.</span><span data-l="id">Versi 0.1 sudah diuji di macOS. Windows dan Linux termasuk target, tetapi aplikasinya belum dicoba di perangkat aslinya. Installer bertanda tangan belum tersedia.</span></p>
+    <p><span data-l="en">You need stable Rust, Node 22+ and the</span><span data-l="id">Anda butuh Rust stabil, Node 22+, dan</span> <a href="https://v2.tauri.app/start/prerequisites/"><span data-l="en">Tauri prerequisites</span><span data-l="id">prasyarat Tauri</span></a>.</p>
+  </div>
+  <pre tabindex="0"><code>git clone https://github.com/edopranata/fusionget
+cd fusionget
+npm install
+npm run tauri build</code></pre>
+</section>
+</main>
+
+<footer class="band">
+  <span>FusionGet, <a href="https://github.com/edopranata/fusionget/blob/main/LICENSE">GPL-3.0-or-later</a></span>
+  <a href="https://github.com/edopranata/fusionget/issues"><span data-l="en">Report a problem</span><span data-l="id">Laporkan masalah</span></a>
+  <a href="https://edopranata.github.io/fusion-live-studio/">Fusion Live Studio</a>
+</footer>
+
+<script>
+{
+  const root = document.documentElement, $ = (id) => document.getElementById(id);
+  let saved;
+  try { saved = localStorage.getItem("lang"); } catch {}
+  root.lang = saved ?? (navigator.language.startsWith("id") ? "id" : "en");
+  $("lang").onclick = () => {
+    root.lang = root.lang === "en" ? "id" : "en";
+    try { localStorage.setItem("lang", root.lang); } catch {}
+  };
+
+  // Aturan yang sama dengan engine: ambil separuh sisa dari bagian terbesar.
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let parts, hold;
+  const speed = () => 1.2 + Math.random() * 3.2;
+  function reset() {
+    const n = +$("n").value;
+    $("nv").value = n;
+    hold = 0;
+    parts = Array.from({ length: n }, (_, i) => ({ start: i * 100 / n, at: i * 100 / n, end: (i + 1) * 100 / n, v: speed() }));
+    $("file").replaceChildren();
+    for (let i = 0; i < 70; i++) step(0.05);
+    draw();
+  }
+  function step(dt) {
+    for (const p of [...parts]) {
+      if (p.at >= p.end) continue;
+      p.at = Math.min(p.end, p.at + p.v * dt);
+      if (p.at < p.end) continue;
+      const big = parts.reduce((a, b) => (b.end - b.at > a.end - a.at ? b : a));
+      if (big.end - big.at < 2) continue;
+      const mid = big.at + (big.end - big.at) / 2;
+      parts.push({ start: mid, at: mid, end: big.end, v: speed(), taken: true });
+      big.end = mid;
+    }
+  }
+  function draw() {
+    const box = $("file");
+    parts.forEach((p, i) => {
+      const bar = box.children[i] ?? box.appendChild(document.createElement("i"));
+      bar.className = (p.taken ? "new " : "") + (p.at >= p.end ? "done" : "");
+      bar.style.left = p.start + "%";
+      bar.style.width = p.at - p.start + "%";
+    });
+    $("pct").value = Math.floor(parts.reduce((s, p) => s + p.at - p.start, 0) + 1e-6) + "%";
+  }
+  let last = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!still.matches) {
+      step(dt);
+      draw();
+      if (parts.every((p) => p.at >= p.end) && (hold += dt) > 2.5) reset();
+    }
+    requestAnimationFrame(frame);
+  }
+  $("n").oninput = reset;
+  reset();
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
