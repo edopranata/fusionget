@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, CirclePause, Clock, Download as DownloadIcon,
 import { computed, onMounted, ref } from "vue";
 import { api, type Download, type Settings, type Status } from "./api";
 import AddDialog from "./components/AddDialog.vue";
+import DetailPanel from "./components/DetailPanel.vue";
 import DownloadCard from "./components/DownloadCard.vue";
 import DownloadRow from "./components/DownloadRow.vue";
 import DownloadTable from "./components/DownloadTable.vue";
@@ -12,6 +13,7 @@ import UpdateBanner from "./components/UpdateBanner.vue";
 import ViewSwitch from "./components/ViewSwitch.vue";
 import { bytes } from "./format";
 import { errorText, language, systemLanguage, t } from "./i18n";
+import { isSelected, selected, toggle } from "./selection";
 import { attempt, connect, failure, sorted, totalSpeed } from "./store";
 import { view } from "./view";
 
@@ -83,6 +85,8 @@ onMounted(() =>
         v-for="d in visible"
         :key="d.id"
         :download="d"
+        :class="{ selected: isSelected(d.id) }"
+        @click="toggle(d.id)"
         @remove="removing = d"
       />
     </ul>
@@ -90,6 +94,7 @@ onMounted(() =>
       <Inbox />
       <p>{{ filter === "all" ? t.emptyAll : t.emptyFilter }}</p>
     </div>
+    <DetailPanel v-if="selected" :download="selected" @remove="removing = selected" />
   </main>
 
   <AddDialog v-if="open === 'add' && settings" :settings="settings" @close="open = undefined" />

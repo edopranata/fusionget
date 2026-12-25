@@ -3,6 +3,7 @@ import type { Download } from "../api";
 import { errorText, t } from "../i18n";
 import { useDownload } from "../useDownload";
 import DownloadActions from "./DownloadActions.vue";
+import DownloadName from "./DownloadName.vue";
 import FileIcon from "./FileIcon.vue";
 import SegmentBar from "./SegmentBar.vue";
 
@@ -15,7 +16,7 @@ const { percent, status, size, speed, timeLeft, connections, notResumable } = us
   <li class="download">
     <div class="head">
       <FileIcon :download="download" />
-      <strong :title="download.url">{{ download.fileName }}</strong>
+      <DownloadName :download="download" />
       <DownloadActions :download="download" @remove="emit('remove')" />
     </div>
     <SegmentBar :download="download" />

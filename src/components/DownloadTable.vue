@@ -11,6 +11,7 @@ import { ArrowDown, ArrowUp } from "@lucide/vue";
 import { computed } from "vue";
 import type { Download } from "../api";
 import { t } from "../i18n";
+import { isSelected, toggle } from "../selection";
 import { percentOf } from "../useDownload";
 import DownloadTableRow from "./DownloadTableRow.vue";
 
@@ -64,7 +65,14 @@ const direction = (key?: Key) => {
         </tr>
       </thead>
       <tbody>
-        <DownloadTableRow v-for="d in rows" :key="d.id" :download="d" @remove="emit('remove', d)" />
+        <DownloadTableRow
+          v-for="d in rows"
+          :key="d.id"
+          :download="d"
+          :class="{ selected: isSelected(d.id) }"
+          @click="toggle(d.id)"
+          @remove="emit('remove', d)"
+        />
       </tbody>
     </table>
   </div>

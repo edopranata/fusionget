@@ -5,6 +5,7 @@ import { dateTime } from "../format";
 import { errorText, t } from "../i18n";
 import { useDownload } from "../useDownload";
 import DownloadActions from "./DownloadActions.vue";
+import DownloadName from "./DownloadName.vue";
 import FileIcon from "./FileIcon.vue";
 import SegmentBar from "./SegmentBar.vue";
 
@@ -22,7 +23,7 @@ const problem = computed(() => {
     <td>
       <div class="name">
         <FileIcon :download="download" />
-        <span :title="download.fileName">{{ download.fileName }}</span>
+        <DownloadName :download="download" />
       </div>
       <small v-if="problem" :class="{ error: download.error }" :title="problem">{{ problem }}</small>
     </td>

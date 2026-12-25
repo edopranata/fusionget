@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ChevronsUpDown } from "@lucide/vue";
 import { reactive, ref } from "vue";
 import { api, type Failure, type Settings } from "../api";
 import { errorText, t } from "../i18n";
@@ -35,11 +36,14 @@ async function submit() {
     </label>
     <label>
       {{ t.language }}
-      <select v-model="form.language">
-        <option value="auto">{{ t.languageAuto }}</option>
-        <option value="en" lang="en">English</option>
-        <option value="id" lang="id">Bahasa Indonesia</option>
-      </select>
+      <span class="select">
+        <select v-model="form.language">
+          <option value="auto">{{ t.languageAuto }}</option>
+          <option value="en" lang="en">English</option>
+          <option value="id" lang="id">Bahasa Indonesia</option>
+        </select>
+        <ChevronsUpDown />
+      </span>
     </label>
     <p v-if="error" class="error" role="alert">{{ errorText(error) }}</p>
     <template #action><button class="primary">{{ t.save }}</button></template>

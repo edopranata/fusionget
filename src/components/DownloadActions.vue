@@ -34,7 +34,7 @@ const actions = computed(() => {
 </script>
 
 <template>
-  <div class="actions">
+  <div class="actions" @click.stop>
     <button
       v-for="action in actions"
       :key="action.label"
