@@ -4,7 +4,7 @@ A fast, open-source download manager for the desktop, built with Rust, Tauri 2 a
 
 [Website](https://edopranata.github.io/fusionget/) · [Architecture (Indonesian)](blueprint_arsitektur_fusion_download_manager.md)
 
-> **Early version (0.2).** Tested by hand on macOS only; the Windows and Linux packages pass the automated tests.
+> **Early version (0.2).** Tested by hand on macOS only; the Windows and Linux packages pass the automated tests. See the [platform test status](docs/PLATFORM_TEST_STATUS.md) for what has been checked and what still needs a tester.
 
 ## Install
 
