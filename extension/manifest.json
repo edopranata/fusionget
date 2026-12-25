@@ -4,7 +4,7 @@
   "description": "__MSG_description__",
   "version": "0.1.0",
   "default_locale": "en",
-  "minimum_chrome_version": "116",
+  "minimum_chrome_version": "127",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnx9h3wC30Yo5s4IkZHYyjKj5p55M5ePdUZT3ndUHK1jTjuPZ3qynXpgM4NAxrA1rzbqL7ePj7l2/GyKKqKQuL+TO65bdwLHIBdN6O5KX59l2GYGX/QvejCUMy4mrdQn1yXy1Qc6DuaH5pekfxPI0a90HcKkC//GzDS31rffZVQYx7oXIjXpMCZtajtNX4xT/F9HVehn8MICaONS6izgWpK2cBRm52r6zOLqw0settcmU+mus77ADioDucviJzIIq0GECt642DmkrwZodXMUs7aeMn8idgHZGSFjzDxm2qY/r+sk2Bg9DhwHkuEICwV0hlRyWwao4j2ni5OjbobfChQIDAQAB",
   "icons": {
     "32": "icons/32.png",
@@ -30,5 +30,17 @@
     "http://*/*",
     "https://*/*"
   ],
-  "incognito": "not_allowed"
+  "incognito": "not_allowed",
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "all_frames": true
+    }
+  ]
 }

@@ -1,10 +1,10 @@
 use crate::error::{Error, Result};
 use crate::limiter::Limiter;
-use crate::model::{Download, Progress, Segment};
+use crate::model::{Download, Kind, Progress, Segment};
 use crate::probe::Fetcher;
-use crate::{filename, probe};
+use crate::{filename, probe, stream};
 use reqwest::header::{self, HeaderMap};
-use reqwest::StatusCode;
+use reqwest::{StatusCode, Url};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -16,13 +16,14 @@ use tokio_util::sync::CancellationToken;
 const MIN_SEGMENT: u64 = 1024 * 1024;
 const BUFFER_SIZE: usize = 256 * 1024;
 const BUFFER_AGE: Duration = Duration::from_millis(200);
-const TICK: Duration = Duration::from_millis(250);
+pub(crate) const TICK: Duration = Duration::from_millis(250);
 const CHECKPOINT: Duration = Duration::from_secs(3);
-const MAX_RETRIES: u32 = 5;
+pub(crate) const MAX_RETRIES: u32 = 5;
 
 pub(crate) struct Context {
     pub fetcher: Fetcher,
     pub limiter: Arc<Limiter>,
+    pub ffmpeg: PathBuf,
     pub cancel: CancellationToken,
 }
 
@@ -40,9 +41,12 @@ pub(crate) enum Outcome {
 }
 
 pub(crate) async fn run(ctx: Arc<Context>, d: &mut Download, reporter: &impl Reporter) -> Result<Outcome> {
+    if d.kind != Kind::File {
+        return stream::run(ctx, d, reporter).await;
+    }
     if d.prepared && (!d.resumable || !part_is_intact(d)) {
         // Tidak ada data yang bisa dilanjutkan; mulai lagi dari nol.
-        remove_if_exists(&d.part_path())?;
+        discard_part(d)?;
         d.reset_progress();
     }
     if !d.prepared {
@@ -62,7 +66,7 @@ pub(crate) async fn run(ctx: Arc<Context>, d: &mut Download, reporter: &impl Rep
     let workers = if d.resumable { d.connections.max(1) as usize } else { 1 };
     let shared = Arc::new(Shared {
         source: Source {
-            url: d.url.clone(),
+            url: Url::parse(&d.url).map_err(|_| Error::InvalidUrl)?,
             part: d.part_path(),
             total: d.total,
             etag: d.etag.clone(),
@@ -143,6 +147,8 @@ async fn supervise(
                     eta: d.total.filter(|_| speed >= 1.0)
                         .map(|total| (total.saturating_sub(downloaded) as f64 / speed).ceil() as u64),
                     segments,
+                    parts_done: 0,
+                    parts_total: 0,
                 });
             }
         }
@@ -165,7 +171,7 @@ async fn probe_with_retry(fetcher: &Fetcher, url: &str) -> Result<probe::Probe> 
 fn prepare(d: &mut Download, found: probe::Probe) -> Result<()> {
     std::fs::create_dir_all(&d.dir)?;
     let name = if d.named { d.file_name.clone() } else { found.file_name };
-    d.file_name = filename::reserve_part(&d.dir, &name)?;
+    d.file_name = filename::reserve(&d.dir, &name, filename::create_new)?;
     d.named = true;
     d.prepared = true;
     d.total = found.total;
@@ -194,6 +200,15 @@ fn part_is_intact(d: &Download) -> bool {
     std::fs::metadata(d.part_path()).is_ok_and(|meta| Some(meta.len()) == d.total)
 }
 
+/// Membuang data sementara milik unduhan ini.
+pub(crate) fn discard_part(d: &Download) -> std::io::Result<()> {
+    match d.kind {
+        Kind::File => remove_if_exists(&d.part_path()),
+        _ if d.part_path().is_dir() => std::fs::remove_dir_all(d.part_path()),
+        _ => Ok(()),
+    }
+}
+
 pub(crate) fn remove_if_exists(path: &Path) -> std::io::Result<()> {
     match std::fs::remove_file(path) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
@@ -206,7 +221,7 @@ async fn sync(path: &Path) -> Result<()> {
     Ok(file.sync_data().await?)
 }
 
-fn backoff(attempt: u32, error: &Error) -> Duration {
+pub(crate) fn backoff(attempt: u32, error: &Error) -> Duration {
     error
         .retry_after()
         .unwrap_or(Duration::from_millis(500 << attempt.min(6)))
@@ -214,7 +229,7 @@ fn backoff(attempt: u32, error: &Error) -> Duration {
 }
 
 struct Source {
-    url: String,
+    url: Url,
     part: PathBuf,
     total: Option<u64>,
     etag: Option<String>,
@@ -374,7 +389,7 @@ impl Shared {
         let mut request = self
             .ctx
             .fetcher
-            .get(&self.source.url)
+            .get(self.source.url.clone())
             .header(header::RANGE, format!("bytes={}-{}", segment.current, segment.end - 1));
         if let Some(validator) = self.source.validator() {
             request = request.header(header::IF_RANGE, validator);
@@ -397,7 +412,7 @@ impl Shared {
     }
 
     async fn fetch_all(&self) -> Result<()> {
-        let request = self.ctx.fetcher.get(&self.source.url);
+        let request = self.ctx.fetcher.get(self.source.url.clone());
         let Some(response) = self.send(request).await? else { return Ok(()) };
         let response = probe::check_status(response)?;
         let end = probe::content_length(response.headers()).unwrap_or(u64::MAX);

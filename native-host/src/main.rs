@@ -27,8 +27,8 @@ fn forward(request: Request) -> Result<Reply, String> {
     let path = endpoint().ok_or("Folder data pengguna tidak ditemukan")?;
     let mut stream = match (connect(&path), &request) {
         (Ok(stream), _) => stream,
-        // Pemeriksaan status tidak perlu membuka aplikasi.
-        (Err(_), Request::Ping) => return Err("FusionGet belum berjalan".into()),
+        // Hanya unduhan yang boleh membuka aplikasi.
+        (Err(_), Request::Ping | Request::Inspect(_)) => return Err("FusionGet belum berjalan".into()),
         (Err(_), _) => {
             launch().map_err(|e| format!("FusionGet tidak bisa dijalankan: {e}"))?;
             wait_for_app(&path)?

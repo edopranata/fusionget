@@ -1,8 +1,8 @@
+import { mediaIn, watchMedia } from "./media.js";
+import { ask, withSession } from "./native.js";
 import { hostOf, loadSettings, saveSettings } from "./settings.js";
 
-const HOST = "com.fusionget.host";
-// Sedikit lebih lama dari batas waktu di fusionget-host (8 dtk membuka + 12 dtk menjawab).
-const REPLY_TIMEOUT = 22_000;
+watchMedia();
 
 /** URL yang terakhir diminta dengan POST; mengulangnya dengan GET memberi hasil lain. */
 const posted = new Set();
@@ -18,23 +18,10 @@ chrome.webRequest.onBeforeRequest.addListener(
   { urls: ["http://*/*", "https://*/*"], types: ["main_frame", "sub_frame"] },
 );
 
-async function send(message) {
-  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), REPLY_TIMEOUT));
-  const reply = await Promise.race([chrome.runtime.sendNativeMessage(HOST, message), timeout]);
-  if (!reply?.ok) throw new Error(reply?.error ?? "Unknown error");
-  return reply;
-}
-
 /** Menyerahkan unduhan ke FusionGet; `false` berarti browser harus mengunduhnya sendiri. */
 async function handOver(request) {
   try {
-    const cookies = await chrome.cookies.getAll({ url: request.url });
-    await send({
-      type: "add",
-      userAgent: navigator.userAgent,
-      cookies: cookies.map((c) => (c.name ? `${c.name}=${c.value}` : c.value)).join("; "),
-      ...request,
-    });
+    await ask({ type: "add", ...(await withSession(request)) });
     await report("");
     return true;
   } catch (error) {
@@ -104,4 +91,17 @@ chrome.contextMenus.onClicked.addListener(({ menuItemId, linkUrl, srcUrl, mediaT
   // Tautan bebas boleh berupa halaman HTML; media tidak.
   const mime = menuItemId === "link" ? "text/html" : `${mediaType}/*`;
   handOver({ url, mime, referrer: frameUrl || pageUrl });
+});
+
+/** Pesan dari popup dan tombol di atas video. */
+const actions = {
+  download: ({ request }) => handOver(request),
+  hasMedia: async (_, { tab }) => (await mediaIn(tab.id)).length > 0,
+  openPopup: (_, { tab }) => chrome.action.openPopup({ windowId: tab.windowId }),
+};
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  const action = Object.hasOwn(actions, message.type) && actions[message.type];
+  if (!action) return false;
+  Promise.resolve(action(message, sender)).then(respond, () => respond(false));
+  return true;
 });

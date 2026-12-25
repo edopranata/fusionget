@@ -31,5 +31,20 @@
   },
   "lastError": {
     "message": "Last download stayed in the browser: $1"
+  },
+  "videos": {
+    "message": "Videos on this page"
+  },
+  "best": {
+    "message": "Download"
+  },
+  "sent": {
+    "message": "Sent to FusionGet"
+  },
+  "videoButton": {
+    "message": "Download video"
+  },
+  "openApp": {
+    "message": "Open FusionGet to choose the quality."
   }
 }

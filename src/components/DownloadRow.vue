@@ -11,11 +11,17 @@ const emit = defineEmits<{ remove: [] }>();
 const id = computed(() => props.download.id);
 const rate = computed(() => rates.get(id.value));
 const size = computed(() => {
-  const { downloaded, total, status } = props.download;
+  const { downloaded, total, status, partsDone, partsTotal } = props.download;
   if (status === "completed") return bytes(total ?? downloaded);
+  if (partsTotal) return `${bytes(downloaded)} (${Math.floor((partsDone / partsTotal) * 100)}%)`;
   if (total === null) return downloaded ? bytes(downloaded) : "";
   const percent = total ? Math.floor((downloaded / total) * 100) : 0;
   return `${bytes(downloaded)} dari ${bytes(total)} (${percent}%)`;
+});
+/** Semua potongan stream sudah ada; FFmpeg sedang menyatukannya. */
+const merging = computed(() => {
+  const { status, partsDone, partsTotal } = props.download;
+  return status === "downloading" && partsTotal > 0 && partsDone === partsTotal;
 });
 const connections = computed(() => props.download.segments.filter((s) => s.current < s.end).length);
 </script>
@@ -41,9 +47,9 @@ const connections = computed(() => props.download.segments.filter((s) => s.curre
     </div>
     <SegmentBar :download="download" />
     <div class="meta">
-      <span class="status" :class="download.status">{{ statusLabel[download.status] }}</span>
+      <span class="status" :class="download.status">{{ merging ? "Menggabungkan" : statusLabel[download.status] }}</span>
       <span v-if="size">{{ size }}</span>
-      <template v-if="download.status === 'downloading' && rate">
+      <template v-if="download.status === 'downloading' && rate && !merging">
         <span>{{ bytes(rate.speed) }}/dtk</span>
         <span v-if="rate.eta !== null">sisa {{ duration(rate.eta) }}</span>
         <span v-if="connections">{{ connections }} segmen aktif</span>

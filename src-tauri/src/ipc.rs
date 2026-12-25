@@ -1,7 +1,7 @@
 //! Menerima permintaan dari `fusionget-host`.
 
-use fusionget_core::{BrowserDownload, Manager};
-use fusionget_ipc::{body_length, encode, endpoint, Reply, Request};
+use fusionget_core::{BrowserDownload, Kind, Manager};
+use fusionget_ipc::{body_length, encode, endpoint, Add, Media, Reply, Request};
 use std::io;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -44,6 +44,20 @@ fn spawn(stream: impl AsyncRead + AsyncWrite + Unpin + Send + 'static, manager: 
     });
 }
 
+fn convert(add: Add) -> BrowserDownload {
+    BrowserDownload {
+        url: add.url,
+        file_name: add.file_name,
+        referrer: add.referrer,
+        user_agent: add.user_agent,
+        cookies: add.cookies,
+        size: add.size,
+        mime: add.mime,
+        kind: add.kind.as_deref().map_or(Kind::File, Kind::parse),
+        height: add.height,
+    }
+}
+
 async fn handle(mut stream: impl AsyncRead + AsyncWrite + Unpin, manager: Manager) -> io::Result<()> {
     let request = tokio::time::timeout(READ_TIMEOUT, async {
         let mut header = [0; 4];
@@ -55,21 +69,18 @@ async fn handle(mut stream: impl AsyncRead + AsyncWrite + Unpin, manager: Manage
     .await??;
     let reply = match serde_json::from_slice(&request) {
         Ok(Request::Ping) => Reply::success(),
-        Ok(Request::Add(add)) => {
-            let request = BrowserDownload {
-                url: add.url,
-                file_name: add.file_name,
-                referrer: add.referrer,
-                user_agent: add.user_agent,
-                cookies: add.cookies,
-                size: add.size,
-                mime: add.mime,
-            };
-            match manager.add_from_browser(request).await {
-                Ok(_) => Reply::success(),
-                Err(e) => Reply::failure(e),
+        Ok(Request::Add(add)) => match manager.add_from_browser(convert(add)).await {
+            Ok(_) => Reply::success(),
+            Err(e) => Reply::failure(e),
+        },
+        Ok(Request::Inspect(add)) => match manager.inspect(convert(add)).await {
+            Ok(found) => {
+                let heights = found.qualities.iter().filter_map(|q| q.height).collect();
+                let media = Media { duration: found.duration, heights, children: found.children };
+                Reply { media: Some(media), ..Reply::success() }
             }
-        }
+            Err(e) => Reply::failure(e),
+        },
         Err(e) => Reply::failure(e),
     };
     stream.write_all(&encode(&reply)?).await?;

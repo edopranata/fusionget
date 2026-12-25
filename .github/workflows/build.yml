@@ -37,6 +37,19 @@ jobs:
           key: cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-${{ matrix.os }}-
       - run: npm ci
+      - uses: actions/cache@v6
+        with:
+          path: src-tauri/binaries/fusionget-ffmpeg-*
+          key: ffmpeg-${{ matrix.os }}-${{ hashFiles('scripts/build-ffmpeg.mjs') }}
+      - if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          path-type: inherit
+          install: mingw-w64-x86_64-gcc make diffutils tar xz
+      - if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: node scripts/build-ffmpeg.mjs
       - run: npm test
       - run: npm run tauri build
       - uses: actions/upload-artifact@v7

@@ -3,17 +3,31 @@
 <title>FusionGet</title>
 <style>
   :root { color-scheme: light dark; font: 14px/1.4 system-ui, sans-serif; }
-  body { width: 290px; margin: 0; padding: 16px; display: grid; gap: 14px; }
+  body { box-sizing: border-box; width: 340px; margin: 0; padding: 16px; display: grid; gap: 14px; }
   h1 { font-size: 16px; margin: 0; }
   p { margin: 0; overflow-wrap: anywhere; }
   label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   input { accent-color: light-dark(#0b6e6e, #45c4bd); }
   input[type="number"] { width: 72px; font: inherit; padding: 4px 6px; }
+  h2 { font-size: 14px; margin: 0; }
+  section { display: grid; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid light-dark(#d9dde2, #343941); }
+  section[hidden] { display: none; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-height: 280px; overflow-y: auto; }
+  li > p:first-child { font-weight: 600; }
+  li small { color: light-dark(#59626d, #a2abb6); }
+  .choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  button { font: inherit; padding: 4px 10px; border: 0; border-radius: 6px; cursor: pointer; background: light-dark(#0b6e6e, #45c4bd); color: light-dark(#fff, #0c1f1e); }
+  button:disabled { opacity: 0.5; cursor: default; }
   #status { color: light-dark(#0b6e6e, #45c4bd); }
   .bad, #status.bad { color: light-dark(#b3261e, #ff8a80); }
 </style>
 <h1>FusionGet</h1>
 <p id="status" role="status"></p>
+<section id="media" hidden>
+  <h2 data-text="videos"></h2>
+  <ul id="items"></ul>
+  <p id="hint" hidden data-text="openApp"></p>
+</section>
 <label><span data-text="enabled"></span><input id="enabled" type="checkbox"></label>
 <label id="site"><span></span><input id="include" type="checkbox"></label>
 <label><span data-text="minSize"></span><input id="minSizeMb" type="number" min="0" max="100000"></label>

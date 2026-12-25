@@ -1,6 +1,6 @@
 //! Menguji engine terhadap server HTTP lokal yang bisa dibuat "nakal".
 
-use fusionget_core::{BrowserDownload, Download, Event, Manager, NewDownload, Settings, Status};
+use fusionget_core::{BrowserDownload, Download, Event, Kind, Manager, NewDownload, Settings, Status};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -126,7 +126,7 @@ impl Server {
 }
 
 fn open(dir: &TempDir) -> Manager {
-    Manager::open(&dir.path().join("db.sqlite"), dir.path().join("out")).unwrap()
+    Manager::open(&dir.path().join("db.sqlite"), dir.path().join("out"), "tanpa-ffmpeg".into()).unwrap()
 }
 
 fn request(url: &str) -> NewDownload {
@@ -319,6 +319,8 @@ fn from_browser(url: &str, cookies: Option<&str>, size: usize) -> BrowserDownloa
         cookies: cookies.map(Into::into),
         size: Some(size as u64),
         mime: Some("application/octet-stream".into()),
+        kind: Kind::File,
+        height: None,
     }
 }
 

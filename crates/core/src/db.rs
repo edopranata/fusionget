@@ -1,5 +1,5 @@
 use crate::error::Result;
-use crate::model::{Download, Segment, Settings, Status};
+use crate::model::{Download, Kind, Segment, Settings, Status};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use std::path::{Path, PathBuf};
 
@@ -50,13 +50,21 @@ ALTER TABLE downloads ADD COLUMN needs_cookies INTEGER NOT NULL DEFAULT 0;
 PRAGMA user_version = 2;
 ";
 
+const SCHEMA_V3: &str = "
+ALTER TABLE downloads ADD COLUMN kind TEXT NOT NULL DEFAULT 'file';
+ALTER TABLE downloads ADD COLUMN height INTEGER;
+ALTER TABLE downloads ADD COLUMN parts_done INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE downloads ADD COLUMN parts_total INTEGER NOT NULL DEFAULT 0;
+PRAGMA user_version = 3;
+";
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
         let mut conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        for schema in [SCHEMA_V1, SCHEMA_V2].iter().skip(version as usize) {
+        for schema in [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3].iter().skip(version as usize) {
             let tx = conn.transaction()?;
             tx.execute_batch(schema)?;
             tx.commit()?;
@@ -68,11 +76,11 @@ impl Db {
 
     pub fn insert(&mut self, d: &mut Download) -> Result<()> {
         self.conn.execute(
-            "INSERT INTO downloads (url, file_name, dir, status, connections, created_at, named, referrer, user_agent, needs_cookies)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            "INSERT INTO downloads (url, file_name, dir, status, connections, created_at, named, referrer, user_agent, needs_cookies, kind, height)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 d.url, d.file_name, d.dir.to_string_lossy(), d.status.as_str(), d.connections,
-                d.created_at, d.named, d.referrer, d.user_agent, d.needs_cookies
+                d.created_at, d.named, d.referrer, d.user_agent, d.needs_cookies, d.kind.as_str(), d.height
             ],
         )?;
         d.id = self.conn.last_insert_rowid();
@@ -84,11 +92,11 @@ impl Db {
         tx.execute(
             "UPDATE downloads SET file_name=?2, total=?3, downloaded=?4, status=?5, error=?6,
              resumable=?7, prepared=?8, etag=?9, last_modified=?10, completed_at=?11, named=?12,
-             referrer=?13, user_agent=?14, needs_cookies=?15 WHERE id=?1",
+             referrer=?13, user_agent=?14, needs_cookies=?15, parts_done=?16, parts_total=?17 WHERE id=?1",
             params![
                 d.id, d.file_name, d.total, d.downloaded, d.status.as_str(), d.error,
                 d.resumable, d.prepared, d.etag, d.last_modified, d.completed_at, d.named,
-                d.referrer, d.user_agent, d.needs_cookies
+                d.referrer, d.user_agent, d.needs_cookies, d.parts_done, d.parts_total
             ],
         )?;
         write_segments(&tx, d.id, &d.segments)?;
@@ -126,12 +134,12 @@ impl Db {
         id.map_or(Ok(None), |id| self.get(id))
     }
 
-    pub fn unfinished_by_url(&self, url: &str) -> Result<Option<Download>> {
+    pub fn unfinished(&self, url: &str, height: Option<u32>) -> Result<Option<Download>> {
         let id = self
             .conn
             .query_row(
-                "SELECT id FROM downloads WHERE url=?1 AND status<>'completed' ORDER BY id DESC LIMIT 1",
-                [url],
+                "SELECT id FROM downloads WHERE url=?1 AND height IS ?2 AND status<>'completed' ORDER BY id DESC LIMIT 1",
+                params![url, height],
                 |r| r.get(0),
             )
             .optional()?;
@@ -205,6 +213,10 @@ fn read_download(r: &Row) -> rusqlite::Result<Download> {
         referrer: r.get("referrer")?,
         user_agent: r.get("user_agent")?,
         needs_cookies: r.get("needs_cookies")?,
+        kind: Kind::parse(&r.get::<_, String>("kind")?),
+        height: r.get("height")?,
+        parts_done: r.get("parts_done")?,
+        parts_total: r.get("parts_total")?,
         connections: r.get("connections")?,
         etag: r.get("etag")?,
         last_modified: r.get("last_modified")?,

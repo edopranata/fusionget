@@ -118,13 +118,13 @@ pub(crate) fn candidates(name: &str) -> impl Iterator<Item = String> + '_ {
     std::iter::once(name.to_owned()).chain((1..10_000).map(move |n| format!("{stem} ({n}){ext}")))
 }
 
-/// Memesan nama file yang belum dipakai dengan membuat file `.part` secara atomik.
-pub(crate) fn reserve_part(dir: &Path, name: &str) -> std::io::Result<String> {
+/// Memesan nama yang belum dipakai dengan membuat `.part` (file atau folder) secara atomik.
+pub(crate) fn reserve(dir: &Path, name: &str, create: impl Fn(&Path) -> std::io::Result<()>) -> std::io::Result<String> {
     for candidate in candidates(name) {
         if dir.join(&candidate).exists() {
             continue;
         }
-        match create_new(&dir.join(format!("{candidate}.part"))) {
+        match create(&dir.join(format!("{candidate}.part"))) {
             Ok(()) => return Ok(candidate),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e),
@@ -152,7 +152,7 @@ pub(crate) fn publish(part: &Path, dir: &Path, name: &str) -> std::io::Result<St
     Err(std::io::ErrorKind::AlreadyExists.into())
 }
 
-fn create_new(path: &Path) -> std::io::Result<()> {
+pub(crate) fn create_new(path: &Path) -> std::io::Result<()> {
     std::fs::OpenOptions::new().write(true).create_new(true).open(path).map(drop)
 }
 

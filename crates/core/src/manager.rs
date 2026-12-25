@@ -2,12 +2,14 @@ use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::filename;
 use crate::limiter::Limiter;
-use crate::model::{BrowserDownload, Download, Event, NewDownload, Progress, Segment, Settings, Status};
+use crate::manifest;
+use crate::model::{BrowserDownload, Download, Event, Inspection, Kind, NewDownload, Progress, Segment, Settings, Status};
 use crate::probe::{self, Fetcher};
 use crate::transfer::{self, Context, Outcome, Reporter};
 use reqwest::header::{self, HeaderMap, HeaderValue};
 use reqwest::{Client, Url};
 use std::collections::HashMap;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -26,6 +28,7 @@ pub struct Manager {
 
 struct Inner {
     client: Client,
+    ffmpeg: PathBuf,
     limiter: Arc<Limiter>,
     events: broadcast::Sender<Event>,
     db: Mutex<Db>,
@@ -48,7 +51,7 @@ struct Job {
 }
 
 impl Manager {
-    pub fn open(db_path: &Path, default_dir: PathBuf) -> Result<Self> {
+    pub fn open(db_path: &Path, default_dir: PathBuf, ffmpeg: PathBuf) -> Result<Self> {
         let db = Db::open(db_path)?;
         let settings = db.settings()?.unwrap_or(Settings {
             dir: default_dir,
@@ -67,6 +70,7 @@ impl Manager {
         Ok(Self {
             inner: Arc::new(Inner {
                 client,
+                ffmpeg,
                 limiter: Arc::new(Limiter::new(settings.speed_limit)),
                 events: broadcast::channel(1024).0,
                 db: Mutex::new(db),
@@ -117,37 +121,29 @@ impl Manager {
     }
 
     pub fn add(&self, new: NewDownload) -> Result<Download> {
-        let download = self.build(new)?;
+        let download = self.build(new, None)?;
         self.insert(download, None)
     }
 
     /// Mengambil alih unduhan dari browser. Server diperiksa lebih dulu, sehingga
     /// bila gagal browser masih bisa mengunduhnya sendiri.
     pub async fn add_from_browser(&self, request: BrowserDownload) -> Result<Download> {
-        let mut download = self.build(NewDownload {
-            url: request.url,
-            dir: None,
-            file_name: request.file_name,
-            connections: None,
-            paused: false,
-        })?;
-        let cookies = request.cookies.filter(|cookies| !cookies.is_empty());
-        download.referrer = request.referrer.filter(|referrer| !referrer.is_empty());
-        download.user_agent = request.user_agent;
-        download.needs_cookies = cookies.is_some();
-
+        let (size, mime) = (request.size, request.mime.clone());
+        let (download, cookies) = self.build_from_browser(request)?;
         let fetcher = self.fetcher(&download, cookies.as_deref())?;
-        let found = tokio::time::timeout(BROWSER_PROBE_TIMEOUT, probe::probe(&fetcher, &download.url))
-            .await
-            .map_err(|_| Error::Timeout)??;
-        let other_size = matches!((request.size, found.total), (Some(a), Some(b)) if a != b);
-        // Biasanya halaman login atau galat, bukan file yang diminta.
-        let unexpected_page = found.is_html && !request.mime.as_deref().is_some_and(probe::is_html);
-        if other_size || unexpected_page {
-            return Err(Error::BrowserMismatch);
+        if download.kind == Kind::File {
+            let found = in_time(probe::probe(&fetcher, &download.url)).await?;
+            let other_size = matches!((size, found.total), (Some(a), Some(b)) if a != b);
+            // Biasanya halaman login atau galat, bukan file yang diminta.
+            let unexpected_page = found.is_html && !mime.as_deref().is_some_and(probe::is_html);
+            if other_size || unexpected_page {
+                return Err(Error::BrowserMismatch);
+            }
+        } else {
+            in_time(manifest::load(&fetcher, &download.url, download.kind, download.height)).await?;
         }
 
-        let existing = self.db().unfinished_by_url(&download.url)?;
+        let existing = self.db().unfinished(&download.url, download.height)?;
         let Some(existing) = existing else {
             return self.insert(download, cookies);
         };
@@ -167,7 +163,32 @@ impl Manager {
         self.get(existing.id)
     }
 
-    fn build(&self, new: NewDownload) -> Result<Download> {
+    /// Membaca durasi dan pilihan kualitas sebuah stream tanpa mengunduhnya.
+    pub async fn inspect(&self, request: BrowserDownload) -> Result<Inspection> {
+        let (download, cookies) = self.build_from_browser(request)?;
+        let fetcher = self.fetcher(&download, cookies.as_deref())?;
+        let (inspection, _) = in_time(manifest::load(&fetcher, &download.url, download.kind, None)).await?;
+        Ok(inspection)
+    }
+
+    fn build_from_browser(&self, request: BrowserDownload) -> Result<(Download, Option<String>)> {
+        let new = NewDownload {
+            url: request.url,
+            dir: None,
+            file_name: request.file_name,
+            connections: None,
+            paused: false,
+        };
+        let mut download = self.build(new, Some(request.kind))?;
+        let cookies = request.cookies.filter(|cookies| !cookies.is_empty());
+        download.referrer = request.referrer.filter(|referrer| !referrer.is_empty());
+        download.user_agent = request.user_agent;
+        download.needs_cookies = cookies.is_some();
+        download.height = request.height;
+        Ok((download, cookies))
+    }
+
+    fn build(&self, new: NewDownload, kind: Option<Kind>) -> Result<Download> {
         let url = Url::parse(new.url.trim()).map_err(|_| Error::InvalidUrl)?;
         if !matches!(url.scheme(), "http" | "https") || !url.has_host() {
             return Err(Error::InvalidUrl);
@@ -179,11 +200,24 @@ impl Manager {
         check_connections(connections)?;
         let custom_name = new.file_name.filter(|name| !name.trim().is_empty());
 
+        let kind = kind.unwrap_or_else(|| Kind::from_path(url.path()));
+        let url_name = || {
+            let name = filename::from_url(&url);
+            // `film.m3u8` akan menjadi `film.mp4`; ekstensinya menyusul dari isi stream.
+            match name.rsplit_once('.') {
+                Some((stem, _)) if kind != Kind::File => stem.to_owned(),
+                _ => name,
+            }
+        };
         Ok(Download {
             id: 0,
+            kind,
+            height: None,
+            parts_done: 0,
+            parts_total: 0,
             named: custom_name.is_some(),
-            file_name: custom_name.map_or_else(|| filename::from_url(&url), |name| filename::sanitize(&name)),
-            url: url.into(),
+            file_name: custom_name.map_or_else(url_name, |name| filename::sanitize(&name)),
+            url: url.to_string(),
             dir,
             total: None,
             downloaded: 0,
@@ -222,15 +256,19 @@ impl Manager {
         for (name, value) in [
             (header::REFERER, d.referrer.as_deref()),
             (header::USER_AGENT, d.user_agent.as_deref()),
-            (header::COOKIE, cookies),
         ] {
             let Some(value) = value else { continue };
-            let mut value = HeaderValue::from_bytes(value.as_bytes())
-                .map_err(|_| Error::InvalidInput("Header dari browser tidak valid".into()))?;
-            value.set_sensitive(name == header::COOKIE);
-            headers.insert(name, value);
+            headers.insert(name, header_value(value)?);
         }
-        Ok(Fetcher { client: self.inner.client.clone(), headers })
+        let cookies = match cookies {
+            Some(cookies) => {
+                let mut value = header_value(cookies)?;
+                value.set_sensitive(true);
+                Some((Url::parse(&d.url).map_err(|_| Error::InvalidUrl)?.origin(), value))
+            }
+            None => None,
+        };
+        Ok(Fetcher { client: self.inner.client.clone(), headers, cookies })
     }
 
     pub async fn pause(&self, id: i64) -> Result<()> {
@@ -263,7 +301,7 @@ impl Manager {
         self.halt(id).await;
         self.edit(id, |d| {
             if d.prepared && d.status != Status::Completed {
-                transfer::remove_if_exists(&d.part_path())?;
+                transfer::discard_part(d)?;
             }
             d.reset_progress();
             d.status = Status::Queued;
@@ -288,7 +326,7 @@ impl Manager {
                     transfer::remove_if_exists(&d.path())?;
                 }
             } else if d.prepared {
-                transfer::remove_if_exists(&d.part_path())?;
+                transfer::discard_part(&d)?;
             }
             db.delete(id)?;
         }
@@ -403,6 +441,7 @@ impl Manager {
             let ctx = Arc::new(Context {
                 fetcher,
                 limiter: self.inner.limiter.clone(),
+                ffmpeg: self.inner.ffmpeg.clone(),
                 cancel: job.cancel.clone(),
             });
             tokio::spawn(async move {
@@ -468,6 +507,15 @@ impl Reporter for Manager {
     fn checkpoint(&self, id: i64, downloaded: u64, segments: &[Segment]) -> Result<()> {
         self.db().save_progress(id, downloaded, segments)
     }
+}
+
+/// Browser menunggu jawaban, jadi pemeriksaan dibatasi waktunya.
+async fn in_time<T>(work: impl Future<Output = Result<T>>) -> Result<T> {
+    tokio::time::timeout(BROWSER_PROBE_TIMEOUT, work).await.map_err(|_| Error::Timeout)?
+}
+
+fn header_value(value: &str) -> Result<HeaderValue> {
+    HeaderValue::from_bytes(value.as_bytes()).map_err(|_| Error::InvalidInput("Header dari browser tidak valid".into()))
 }
 
 fn check_dir(dir: &Path) -> Result<()> {

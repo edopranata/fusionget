@@ -23,6 +23,12 @@ pub enum Error {
     SessionLost,
     #[error("Server memberi isi yang berbeda dari yang diterima browser")]
     BrowserMismatch,
+    #[error("Video ini dilindungi DRM dan tidak bisa diunduh")]
+    Protected,
+    #[error("Siaran langsung belum didukung")]
+    Live,
+    #[error("{0}")]
+    Unsupported(String),
     #[error("Server terlalu lama menjawab")]
     Timeout,
     #[error("Koneksi terputus sebelum file lengkap")]

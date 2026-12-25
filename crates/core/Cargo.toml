@@ -13,6 +13,11 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "s
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 thiserror = "2"
 percent-encoding = "2"
+m3u8-rs = "6.0.1"
+aes = "0.9.4"
+cbc = "0.2.1"
+dash-mpd-core = { version = "0.1.1", default-features = false }
+url = "2.5.9"
 
 [dev-dependencies]
 tempfile = "3"

@@ -31,5 +31,20 @@
   },
   "lastError": {
     "message": "Unduhan terakhir tetap di browser: $1"
+  },
+  "videos": {
+    "message": "Video di halaman ini"
+  },
+  "best": {
+    "message": "Unduh"
+  },
+  "sent": {
+    "message": "Dikirim ke FusionGet"
+  },
+  "videoButton": {
+    "message": "Unduh video"
+  },
+  "openApp": {
+    "message": "Buka FusionGet untuk memilih kualitas."
   }
 }

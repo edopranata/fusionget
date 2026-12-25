@@ -8,8 +8,9 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "host": "node scripts/build-host.mjs",
+    "ffmpeg": "node scripts/build-ffmpeg.mjs",
     "tauri": "tauri",
-    "test": "cargo test -p fusionget-core -p fusionget-host"
+    "test": "npm run ffmpeg && cargo test -p fusionget-core -p fusionget-host"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

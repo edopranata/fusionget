@@ -14,6 +14,8 @@ pub const MAX_MESSAGE: usize = 1024 * 1024;
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Request {
     Ping,
+    /// Menanyakan durasi dan kualitas stream tanpa mengunduhnya.
+    Inspect(Add),
     Add(Add),
 }
 
@@ -27,6 +29,9 @@ pub struct Add {
     pub cookies: Option<String>,
     pub size: Option<u64>,
     pub mime: Option<String>,
+    /// `hls`, `dash`, atau kosong untuk file biasa.
+    pub kind: Option<String>,
+    pub height: Option<u32>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
@@ -37,15 +42,25 @@ pub struct Reply {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub media: Option<Media>,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct Media {
+    pub duration: Option<f64>,
+    pub heights: Vec<u32>,
+    /// Playlist turunan, agar ekstensi tidak menampilkannya dua kali.
+    pub children: Vec<String>,
 }
 
 impl Reply {
     pub fn success() -> Self {
-        Self { ok: true, error: None, version: Some(env!("CARGO_PKG_VERSION").into()) }
+        Self { ok: true, error: None, version: Some(env!("CARGO_PKG_VERSION").into()), media: None }
     }
 
     pub fn failure(error: impl ToString) -> Self {
-        Self { ok: false, error: Some(error.to_string()), version: None }
+        Self { ok: false, error: Some(error.to_string()), version: None, media: None }
     }
 }
 

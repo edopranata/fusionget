@@ -92,11 +92,14 @@ Engine tidak bergantung pada Tauri, sehingga dapat diuji sendiri dan dipakai ula
   * Data di-*sync* ke disk sebelum posisinya dicatat, sehingga aman saat aplikasi mati mendadak.
   * Menyimpan daftar antrean, URL, header, serta *byte offset* (`start`, `current`, `end`) setiap segmen agar unduhan dapat dijeda dan dilanjutkan kapan saja.
 * **HLS (`.m3u8`) & DASH (`.mpd`) Native Parser:**
-  * Crate: `m3u8-rs` untuk HLS dan `dash-mpd` untuk DASH. Konten ber-DRM tidak didukung.
+  * Crate: `m3u8-rs` untuk HLS dan `dash-mpd-core` untuk DASH.
+  * Tiap potongan disimpan sebagai satu file di folder `.part`, sehingga unduhan bisa dilanjutkan. Manifes dimuat ulang setiap kali karena alamat potongan sering kedaluwarsa.
+  * Cookie hanya dikirim ke asal manifes, tidak ke server lain yang disebut di dalamnya.
+  * Tidak didukung: DRM, siaran langsung, DASH multi-periode, dan stream yang formatnya berganti di tengah.
   * Mengunduh segmen `.ts` / `.m4s` secara paralel dengan batas *concurrency*.
   * Mendukung dekripsi `AES-128` standar (crate `aes` / `cbc`).
 * **Muxer (`muxer.rs` — FFmpeg Sidecar):**
-  * Bundel binary **FFmpeg** sebagai `externalBin` di konfigurasi Tauri v2. Perlu binary per OS dan arsitektur; pilih build LGPL.
+  * Bundel binary **FFmpeg** sebagai `externalBin` di konfigurasi Tauri v2. Binary `fusionget-ffmpeg` dibangun dari sumber resmi oleh `scripts/build-ffmpeg.mjs` (LGPL, sekitar 4 MB).
   * Digunakan untuk menggabungkan stream video dan audio terpisah (misal 1080p+) dengan cepat tanpa *re-encoding*:
     ```bash
     ffmpeg -i video_temp.mp4 -i audio_temp.m4a -c copy output.mp4
@@ -120,6 +123,8 @@ fusion-dm/
 │   ├── src/
 │   │   ├── manager.rs          # Antrean dan siklus hidup unduhan
 │   │   ├── transfer.rs         # Unduhan multi-segmen, retry, checkpoint
+│   │   ├── manifest.rs         # Pembaca HLS dan DASH
+│   │   ├── stream.rs           # Unduhan potongan, dekripsi, dan penggabungan
 │   │   ├── probe.rs            # Pemeriksaan server
 │   │   ├── limiter.rs          # Batas kecepatan
 │   │   ├── filename.rs         # Nama file yang aman di semua OS
@@ -137,8 +142,7 @@ fusion-dm/
 
 ## 5. Dependensi
 
-Versi terkini ada di `Cargo.toml` dan `package.json`. Tahap 4 akan menambah `m3u8-rs`, `dash-mpd`, `aes`, dan `cbc`.
-Tauri tetap di versi 2 selama versi 3 masih alpha.
+Versi terkini ada di `Cargo.toml` dan `package.json`. Tauri tetap di versi 2 selama versi 3 masih alpha.
 
 ---
 
@@ -147,7 +151,7 @@ Tauri tetap di versi 2 selama versi 3 masih alpha.
 1. **Tahap 1 — Engine (selesai):** multi-segmen, jeda/lanjut, antrean, batas kecepatan, SQLite.
 2. **Tahap 2 — UI desktop (selesai):** daftar unduhan, progres per segmen, pengaturan, system tray.
 3. **Tahap 3 — Ekstensi browser dan native host (selesai):** pengambilalihan unduhan, menu klik kanan, cookie, dan referer.
-4. **Tahap 4 — Deteksi video, HLS/DASH, dan FFmpeg.**
+4. **Tahap 4 — Deteksi video, HLS/DASH, dan FFmpeg (selesai).**
 5. **Tahap 5 — Rilis:** tanda tangan kode (Apple Developer, sertifikat Windows) dan pembaruan otomatis.
 
 **Di luar cakupan:** extractor YouTube. Proteksinya sering berubah, pengunduhan umumnya melanggar ketentuan layanan,

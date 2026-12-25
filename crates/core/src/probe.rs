@@ -1,7 +1,8 @@
 use crate::error::{Error, Result};
 use crate::filename;
-use reqwest::header::{self, HeaderMap};
-use reqwest::{Client, RequestBuilder, Response, StatusCode};
+use reqwest::header::{self, HeaderMap, HeaderValue};
+use reqwest::{Client, RequestBuilder, Response, StatusCode, Url};
+use url::Origin;
 use std::time::Duration;
 
 /// Klien HTTP beserta header sesi browser (cookie, referer, user agent).
@@ -9,11 +10,19 @@ use std::time::Duration;
 pub(crate) struct Fetcher {
     pub client: Client,
     pub headers: HeaderMap,
+    /// Cookie hanya untuk asal ini, agar tidak bocor ke server lain yang disebut manifes.
+    pub cookies: Option<(Origin, HeaderValue)>,
 }
 
 impl Fetcher {
-    pub fn get(&self, url: &str) -> RequestBuilder {
-        self.client.get(url).headers(self.headers.clone()).header(header::ACCEPT_ENCODING, "identity")
+    pub fn get(&self, url: Url) -> RequestBuilder {
+        let cookies = self.cookies.as_ref().filter(|(origin, _)| *origin == url.origin());
+        let request =
+            self.client.get(url).headers(self.headers.clone()).header(header::ACCEPT_ENCODING, "identity");
+        match cookies {
+            Some((_, cookies)) => request.header(header::COOKIE, cookies.clone()),
+            None => request,
+        }
     }
 }
 
@@ -29,8 +38,9 @@ pub(crate) struct Probe {
 /// Memakai `GET Range: bytes=0-0`, bukan HEAD: banyak server menolak HEAD atau
 /// mengiklankan Accept-Ranges yang tidak benar-benar berfungsi.
 pub(crate) async fn probe(fetcher: &Fetcher, url: &str) -> Result<Probe> {
+    let url = Url::parse(url).map_err(|_| Error::InvalidUrl)?;
     let request = |ranged: bool| {
-        let request = fetcher.get(url);
+        let request = fetcher.get(url.clone());
         if ranged { request.header(header::RANGE, "bytes=0-0") } else { request }
     };
     let mut response = request(true).send().await?;

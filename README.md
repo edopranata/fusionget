@@ -13,13 +13,14 @@ A fast, open-source download manager for the desktop, built with Rust, Tauri 2 a
 - Refuses to resume when the file on the server has changed, instead of producing a corrupt file.
 - Uses fewer connections when a server rejects parallel requests.
 - Chrome, Edge, Chromium and Brave extension that hands downloads over, including ones that need a login.
+- Detects videos on web pages and saves HLS and DASH streams as MP4 in the quality you choose, without re-encoding.
 - Queue, global speed limit, per-segment progress and system tray.
 
-Planned: video detection with HLS/DASH. DRM-protected content and a YouTube extractor are out of scope.
+Not supported: DRM-protected video, live streams, and YouTube.
 
 ## Build
 
-Requires stable Rust, Node 22+ and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+Requires stable Rust, Node 22+ and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). The first build also compiles a small FFmpeg, which needs `make` and a C compiler. On Windows, run `npm run ffmpeg` once from an MSYS2 MINGW64 shell.
 
 ```bash
 npm install
@@ -37,6 +38,8 @@ The extension is not in the Chrome Web Store yet.
 
 FusionGet checks that the server will serve the file before the browser's own download is cancelled. If that check fails, the browser carries on. Small files (under 1 MB by default) and form results stay in the browser.
 
+To save a video, play it, then use the button on the video or the extension's icon and pick a quality. Only download what you have the right to keep.
+
 To make logged-in downloads work, the extension sends the cookies for the download's address to the app on your computer. They are kept in memory only. After restarting FusionGet, click the download in the browser again to continue it.
 
 Browsers installed as Snap or Flatpak may block the connection to the app.
@@ -51,4 +54,4 @@ Browsers installed as Snap or Flatpak may block the connection to the app.
 
 ## License
 
-[GPL-3.0-or-later](LICENSE)
+[GPL-3.0-or-later](LICENSE). FusionGet includes a build of FFmpeg under the LGPL; see [licenses](licenses/README.md).

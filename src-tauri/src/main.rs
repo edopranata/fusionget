@@ -39,7 +39,9 @@ fn main() {
                 std::fs::set_permissions(&data_dir, std::fs::Permissions::from_mode(0o700))?;
             }
             let default_dir = app.path().download_dir().or_else(|_| app.path().home_dir())?;
-            let manager = Manager::open(&data_dir.join("fusionget.db"), default_dir)?;
+            let ffmpeg = std::env::current_exe()?
+                .with_file_name(format!("fusionget-ffmpeg{}", std::env::consts::EXE_SUFFIX));
+            let manager = Manager::open(&data_dir.join("fusionget.db"), default_dir, ffmpeg)?;
             app.manage(manager.clone());
             tray::create(app.handle())?;
             // Aplikasi tetap berguna walau integrasi browser gagal.

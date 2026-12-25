@@ -22,6 +22,9 @@ export interface Download {
   createdAt: number;
   completedAt: number | null;
   segments: Segment[];
+  kind: "file" | "hls" | "dash";
+  partsDone: number;
+  partsTotal: number;
 }
 
 export interface Progress {
@@ -31,6 +34,8 @@ export interface Progress {
   speed: number;
   eta: number | null;
   segments: Segment[];
+  partsDone: number;
+  partsTotal: number;
 }
 
 export interface Settings {

@@ -45,6 +45,8 @@ export async function connect() {
       download.downloaded = p.downloaded;
       download.total = p.total;
       download.segments = p.segments;
+      download.partsDone = p.partsDone;
+      download.partsTotal = p.partsTotal;
       rates.set(p.id, { speed: p.speed, eta: p.eta });
     }),
     listen("downloads-stale", () => attempt(reload)),

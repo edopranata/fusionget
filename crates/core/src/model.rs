@@ -33,6 +33,59 @@ impl Status {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    #[default]
+    File,
+    Hls,
+    Dash,
+}
+
+impl Kind {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Kind::File => "file",
+            Kind::Hls => "hls",
+            Kind::Dash => "dash",
+        }
+    }
+
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "hls" => Kind::Hls,
+            "dash" => Kind::Dash,
+            _ => Kind::File,
+        }
+    }
+
+    pub(crate) fn from_path(path: &str) -> Self {
+        let path = path.to_ascii_lowercase();
+        if path.ends_with(".m3u8") {
+            Kind::Hls
+        } else if path.ends_with(".mpd") {
+            Kind::Dash
+        } else {
+            Kind::File
+        }
+    }
+}
+
+/// Isi sebuah manifes, untuk ditampilkan sebelum mengunduh.
+#[derive(Debug, Clone)]
+pub struct Inspection {
+    pub duration: Option<f64>,
+    pub qualities: Vec<Quality>,
+    /// Playlist lain yang termasuk dalam manifes ini.
+    pub children: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Quality {
+    pub height: Option<u32>,
+    pub bandwidth: Option<u64>,
+}
+
 /// Rentang byte `[start, end)`; `current` adalah byte berikutnya yang akan ditulis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Segment {
@@ -63,6 +116,12 @@ pub struct Download {
     pub created_at: i64,
     pub completed_at: Option<i64>,
     pub segments: Vec<Segment>,
+    pub kind: Kind,
+    /// Resolusi maksimum yang diminta untuk stream.
+    pub height: Option<u32>,
+    /// Potongan stream yang sudah selesai.
+    pub parts_done: u32,
+    pub parts_total: u32,
     #[serde(skip)]
     pub(crate) etag: Option<String>,
     #[serde(skip)]
@@ -98,6 +157,8 @@ impl Download {
         self.etag = None;
         self.last_modified = None;
         self.segments.clear();
+        self.parts_done = 0;
+        self.parts_total = 0;
         self.prepared = false;
         self.error = None;
         self.completed_at = None;
@@ -125,6 +186,8 @@ pub struct BrowserDownload {
     /// Ukuran dan jenis yang dilihat browser, untuk memastikan server memberi file yang sama.
     pub size: Option<u64>,
     pub mime: Option<String>,
+    pub kind: Kind,
+    pub height: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -146,6 +209,8 @@ pub struct Progress {
     pub speed: u64,
     pub eta: Option<u64>,
     pub segments: Vec<Segment>,
+    pub parts_done: u32,
+    pub parts_total: u32,
 }
 
 #[derive(Debug, Clone)]
