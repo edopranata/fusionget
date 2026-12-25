@@ -1,6 +1,7 @@
 //! Menguji engine terhadap server HTTP lokal yang bisa dibuat "nakal".
 
-use fusionget_core::{BrowserDownload, Failure, Download, Event, Kind, Manager, NewDownload, Settings, Status};
+use fusionget_core::{BrowserDownload, Download, Event, Failure, Kind, Manager, NewDownload, Settings, Status};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -25,6 +26,7 @@ struct Server {
     peak: AtomicUsize,
     /// Awal setiap rentang yang diminta klien.
     requested: Mutex<Vec<u64>>,
+    bodies: Mutex<HashMap<u64, Arc<Vec<u8>>>>,
     gone: AtomicBool,
     /// Tanpa cookie ini server menjawab halaman login.
     cookie: Option<&'static str>,
@@ -87,16 +89,27 @@ impl Server {
         result
     }
 
+    /// Dibuat sekali per versi; menghitung ulang tiap permintaan membuat tes bergantung kecepatan CPU.
+    fn body(&self, version: u64) -> Arc<Vec<u8>> {
+        let mut bodies = self.bodies.lock().unwrap();
+        bodies.entry(version).or_insert_with(|| Arc::new(content(self.size, version))).clone()
+    }
+
     async fn respond(&self, socket: &mut TcpStream, range: Option<String>, if_range: Option<String>) -> std::io::Result<()> {
         let version = self.version.load(SeqCst);
-        let body = content(self.size, version);
+        let start = range.as_ref().map(|range| {
+            let start = range.strip_prefix("bytes=").unwrap().split_once('-').unwrap().0;
+            start.parse::<u64>().unwrap()
+        });
+        // Dicatat sebelum pekerjaan lain, agar permintaan lama tidak tercatat di sesi berikutnya.
+        self.requested.lock().unwrap().extend(start);
+        let body = self.body(version);
         let etag = format!("\"v{version}\"");
         let range = range.filter(|_| !self.no_ranges && if_range.is_none_or(|v| v == etag));
         let (mut head, body) = match range {
             Some(range) => {
                 let (start, end) = range.strip_prefix("bytes=").unwrap().split_once('-').unwrap();
                 let start: usize = start.parse().unwrap();
-                self.requested.lock().unwrap().push(start as u64);
                 let end: usize = end.parse::<usize>().unwrap().min(self.size - 1);
                 (
                     format!("HTTP/1.1 206 Partial\r\ncontent-range: bytes {start}-{end}/{}\r\n", self.size),
@@ -204,6 +217,12 @@ async fn resumes_after_pause_and_reopen() {
     drop(manager);
 
     server.delay_ms.store(0, SeqCst);
+    // Tunggu server selesai dengan koneksi sesi lama sebelum mulai mencatat sesi baru.
+    let started = Instant::now();
+    while server.open.load(SeqCst) > 0 {
+        assert!(started.elapsed() < Duration::from_secs(20), "koneksi lama tidak tertutup");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     tokio::time::sleep(Duration::from_millis(100)).await;
     server.requested.lock().unwrap().clear();
     let manager = open(&dir);
