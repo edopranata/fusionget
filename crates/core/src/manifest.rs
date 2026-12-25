@@ -47,11 +47,11 @@ pub(crate) async fn load(
     let (inspection, plan) = match kind {
         Kind::Hls => load_hls(fetcher, url, &text, height).await?,
         Kind::Dash => load_dash(fetcher, url, &text, height).await?,
-        Kind::File => return Err(unsupported("Bukan stream")),
+        Kind::File => return Err(Error::StreamInvalid("not a stream")),
     };
     let count: usize = plan.tracks.iter().map(Vec::len).sum();
     if plan.tracks.iter().any(Vec::is_empty) || count > MAX_FRAGMENTS {
-        return Err(unsupported("Stream kosong atau terlalu panjang"));
+        return Err(Error::StreamInvalid("empty or too long"));
     }
     Ok((inspection, plan))
 }
@@ -62,21 +62,17 @@ async fn fetch_text(fetcher: &Fetcher, url: Url) -> Result<(Url, String)> {
     while let Some(chunk) = response.chunk().await? {
         body.extend_from_slice(&chunk);
         if body.len() > MAX_MANIFEST {
-            return Err(unsupported("Manifes terlalu besar"));
+            return Err(Error::StreamInvalid("the manifest is too large"));
         }
     }
     Ok((response.url().clone(), String::from_utf8_lossy(&body).into_owned()))
-}
-
-fn unsupported(message: &str) -> Error {
-    Error::Unsupported(message.into())
 }
 
 /// Hanya http/https, agar manifes tidak bisa menunjuk ke file lokal.
 fn join(base: &Url, reference: &str) -> Result<Url> {
     match base.join(reference) {
         Ok(url) if matches!(url.scheme(), "http" | "https") => Ok(url),
-        _ => Err(unsupported("Manifes memuat alamat yang tidak valid")),
+        _ => Err(Error::StreamInvalid("the manifest contains an invalid address")),
     }
 }
 
@@ -103,7 +99,7 @@ fn summarize(mut qualities: Vec<Quality>) -> Vec<Quality> {
 
 async fn load_hls(fetcher: &Fetcher, url: Url, text: &str, height: Option<u32>) -> Result<(Inspection, Plan)> {
     let parse = |text: &str| {
-        m3u8_rs::parse_playlist_res(text.as_bytes()).map_err(|_| unsupported("Playlist HLS tidak bisa dibaca"))
+        m3u8_rs::parse_playlist_res(text.as_bytes()).map_err(|_| Error::StreamInvalid("malformed HLS playlist"))
     };
     let master = match parse(text)? {
         Playlist::MediaPlaylist(playlist) => {
@@ -132,7 +128,7 @@ async fn load_hls(fetcher: &Fetcher, url: Url, text: &str, height: Option<u32>) 
         .map(String::from)
         .collect();
     let qualities = summarize(variants.iter().map(quality).collect());
-    let variant = choose(variants, height, quality).ok_or_else(|| unsupported("Playlist HLS tidak memuat video"))?;
+    let variant = choose(variants, height, quality).ok_or_else(|| Error::StreamInvalid("the HLS playlist contains no video"))?;
 
     // Tanpa URI, audionya sudah menyatu di dalam varian video.
     let audio = master
@@ -147,7 +143,7 @@ async fn load_hls(fetcher: &Fetcher, url: Url, text: &str, height: Option<u32>) 
     for uri in std::iter::once(variant.uri.as_str()).chain(audio) {
         let (url, text) = fetch_text(fetcher, join(&url, uri)?).await?;
         let Playlist::MediaPlaylist(playlist) = parse(&text)? else {
-            return Err(unsupported("Playlist HLS tidak bisa dibaca"));
+            return Err(Error::StreamInvalid("malformed HLS playlist"));
         };
         let (track, length) = hls_track(&url, &text, playlist)?;
         tracks.push(track);
@@ -189,7 +185,7 @@ fn hls_track(base: &Url, text: &str, playlist: MediaPlaylist) -> Result<(Vec<Fra
 
         if let Some(tag) = segment.map.as_ref().filter(|tag| map.as_ref() != Some(*tag)) {
             if map.is_some() {
-                return Err(unsupported("Stream dengan format yang berganti di tengah belum didukung"));
+                return Err(Error::StreamUnsupported("the format changes midway"));
             }
             let range = tag.byte_range.as_ref().map(|r| (r.offset.unwrap_or(0), r.length));
             fragments.push(Fragment { url: join(base, &tag.uri)?, range, key: key.clone() });
@@ -206,7 +202,7 @@ fn parse_iv(text: &str) -> Result<[u8; 16]> {
     let hex = text.trim_start_matches("0x").trim_start_matches("0X");
     u128::from_str_radix(hex, 16)
         .map(u128::to_be_bytes)
-        .map_err(|_| unsupported("Kunci enkripsi HLS tidak valid"))
+        .map_err(|_| Error::StreamInvalid("invalid HLS encryption key"))
 }
 
 // ---------------------------------------------------------------- DASH
@@ -231,12 +227,12 @@ impl Track<'_> {
 }
 
 async fn load_dash(fetcher: &Fetcher, url: Url, text: &str, height: Option<u32>) -> Result<(Inspection, Plan)> {
-    let mpd = dash_mpd_core::parse(text).map_err(|_| unsupported("Manifes DASH tidak bisa dibaca"))?;
+    let mpd = dash_mpd_core::parse(text).map_err(|_| Error::StreamInvalid("malformed DASH manifest"))?;
     if mpd.mpdtype.as_deref() == Some("dynamic") {
         return Err(Error::Live);
     }
     let [period] = mpd.periods.as_slice() else {
-        return Err(unsupported("DASH dengan beberapa periode belum didukung"));
+        return Err(Error::StreamUnsupported("DASH with several periods"));
     };
     let tracks_of = |prefix: &str| -> Vec<Track> {
         let all = period.adaptations.iter().flat_map(|set| {
@@ -277,7 +273,7 @@ async fn load_dash(fetcher: &Fetcher, url: Url, text: &str, height: Option<u32>)
         tracks.push(dash_track(fetcher, &url, &mpd, period, track, duration).await?);
     }
     if tracks.is_empty() {
-        return Err(unsupported("Manifes DASH tidak memuat video"));
+        return Err(Error::StreamInvalid("the DASH manifest contains no video"));
     }
     Ok((Inspection { duration, qualities, children: vec![] }, Plan { tracks, extension }))
 }
@@ -334,7 +330,7 @@ fn parse_range(text: &str) -> Result<(u64, u64)> {
     let parsed = text.split_once('-').and_then(|(a, b)| Some((a.parse().ok()?, b.parse::<u64>().ok()?)));
     match parsed {
         Some((start, end)) if end >= start => Ok((start, end - start + 1)),
-        _ => Err(unsupported("Manifes DASH memuat rentang yang tidak valid")),
+        _ => Err(Error::StreamInvalid("the DASH manifest contains an invalid range")),
     }
 }
 
@@ -348,7 +344,7 @@ fn template_fragments(
     fn inherit<'a, T>(templates: &[&'a SegmentTemplate], get: impl Fn(&'a SegmentTemplate) -> Option<T>) -> Option<T> {
         templates.iter().find_map(|t| get(t))
     }
-    let media = inherit(templates, |t| t.media.as_deref()).ok_or_else(|| unsupported("Manifes DASH tidak lengkap"))?;
+    let media = inherit(templates, |t| t.media.as_deref()).ok_or_else(|| Error::StreamInvalid("incomplete DASH manifest"))?;
     let timescale = inherit(templates, |t| t.timescale).unwrap_or(1).max(1) as f64;
     let first = inherit(templates, |t| t.startNumber).unwrap_or(1);
     let fragment = |template: &str, number: u64, time: u64| {
@@ -374,7 +370,7 @@ fn template_fragments(
                 r => r as u64 + 1,
             };
             if fragments.len() as u64 + repeat > MAX_FRAGMENTS as u64 {
-                return Err(unsupported("Stream terlalu panjang"));
+                return Err(Error::StreamInvalid("too long"));
             }
             for _ in 0..repeat {
                 fragments.push(fragment(media, number, time)?);
@@ -390,7 +386,7 @@ fn template_fragments(
     let by_number = inherit(templates, |t| t.endNumber).map(|end| (end + 1).saturating_sub(first));
     let count = by_number.or(by_duration).unwrap_or(1);
     if count > MAX_FRAGMENTS as u64 {
-        return Err(unsupported("Stream terlalu panjang"));
+        return Err(Error::StreamInvalid("too long"));
     }
     for number in first..first + count {
         fragments.push(fragment(media, number, 0)?);
@@ -455,7 +451,7 @@ mod tests {
         let fairplay = "#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://x\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n";
         assert!(matches!(hls(&playlist(fairplay, "a.ts", end)), Err(Error::Protected)));
         assert!(matches!(hls(&playlist("", "a.ts", "")), Err(Error::Live)));
-        assert!(matches!(hls(&playlist("", "file:///etc/passwd", end)), Err(Error::Unsupported(_))));
+        assert!(matches!(hls(&playlist("", "file:///etc/passwd", end)), Err(Error::StreamInvalid(_))));
         assert!(hls(&playlist("", "a.ts", end)).is_ok());
     }
 

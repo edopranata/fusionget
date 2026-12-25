@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { api, type Download } from "../api";
+import { t } from "../i18n";
 import { attempt } from "../store";
 import ModalDialog from "./ModalDialog.vue";
 
@@ -15,12 +16,12 @@ async function submit() {
 </script>
 
 <template>
-  <ModalDialog title="Hapus unduhan?" @close="emit('close')" @submit="submit">
+  <ModalDialog :title="t.removeTitle" @close="emit('close')" @submit="submit">
     <p class="break">{{ download.fileName }}</p>
     <label v-if="download.status === 'completed'" class="check">
-      <input v-model="deleteFile" type="checkbox" /> Hapus juga filenya secara permanen
+      <input v-model="deleteFile" type="checkbox" /> {{ t.deleteFile }}
     </label>
-    <p v-else>Data yang sudah terunduh sebagian akan ikut dihapus.</p>
-    <template #action><button class="danger">Hapus</button></template>
+    <p v-else>{{ t.partialDeleted }}</p>
+    <template #action><button class="danger">{{ t.remove }}</button></template>
   </ModalDialog>
 </template>

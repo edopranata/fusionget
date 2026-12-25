@@ -2,6 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 
 export type Status = "queued" | "downloading" | "paused" | "completed" | "failed";
 
+export type Language = "auto" | "en" | "id";
+
+/** Diterjemahkan oleh `errorText`. */
+export interface Failure {
+  code: string;
+  detail: string | null;
+}
+
 export interface Segment {
   start: number;
   current: number;
@@ -16,7 +24,7 @@ export interface Download {
   total: number | null;
   downloaded: number;
   status: Status;
-  error: string | null;
+  error: Failure | null;
   resumable: boolean;
   connections: number;
   createdAt: number;
@@ -43,6 +51,7 @@ export interface Settings {
   connections: number;
   maxActive: number;
   speedLimit: number;
+  language: Language;
 }
 
 export interface NewDownload {
@@ -63,6 +72,7 @@ export const api = {
   pauseAll: () => invoke<void>("pause_all"),
   resumeAll: () => invoke<void>("resume_all"),
   settings: () => invoke<Settings>("get_settings"),
+  systemLanguage: () => invoke<Language>("system_language"),
   updateSettings: (settings: Settings) => invoke<void>("update_settings", { settings }),
   open: (id: number) => invoke<void>("open_file", { id }),
   checkUpdate: () => invoke<{ version: string } | null>("check_update"),

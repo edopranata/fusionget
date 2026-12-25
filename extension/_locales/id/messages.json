@@ -46,5 +46,68 @@
   },
   "openApp": {
     "message": "Buka FusionGet untuk memilih kualitas."
+  },
+  "error_http": {
+    "message": "Server menjawab HTTP $1."
+  },
+  "error_invalidUrl": {
+    "message": "Alamat tidak valid."
+  },
+  "error_invalidHeader": {
+    "message": "Data dari browser tidak valid."
+  },
+  "error_invalidFolder": {
+    "message": "Folder unduhan di pengaturan FusionGet tidak valid."
+  },
+  "error_browserMismatch": {
+    "message": "Server memberi isi yang berbeda dari yang diterima browser."
+  },
+  "error_protected": {
+    "message": "Video ini dilindungi DRM dan tidak bisa diunduh."
+  },
+  "error_live": {
+    "message": "Siaran langsung belum didukung."
+  },
+  "error_streamUnsupported": {
+    "message": "Jenis stream video ini belum didukung ($1)."
+  },
+  "error_streamInvalid": {
+    "message": "Stream video tidak bisa dibaca ($1)."
+  },
+  "error_timeout": {
+    "message": "Server terlalu lama menjawab."
+  },
+  "error_incomplete": {
+    "message": "Koneksi terputus."
+  },
+  "error_network": {
+    "message": "Gangguan jaringan: $1"
+  },
+  "error_io": {
+    "message": "Gagal mengakses file: $1"
+  },
+  "error_database": {
+    "message": "Gangguan database FusionGet: $1"
+  },
+  "error_busy": {
+    "message": "Unduhan ini sedang sibuk. Coba lagi."
+  },
+  "error_invalidMessage": {
+    "message": "Versi FusionGet dan ekstensi tidak cocok. Perbarui keduanya."
+  },
+  "error_appClosed": {
+    "message": "FusionGet sedang tertutup."
+  },
+  "error_appMoved": {
+    "message": "FusionGet tidak ditemukan. Buka sekali secara manual."
+  },
+  "error_appLaunch": {
+    "message": "FusionGet tidak bisa dibuka: $1"
+  },
+  "error_appTimeout": {
+    "message": "FusionGet terlalu lama menjawab."
+  },
+  "error_connection": {
+    "message": "Koneksi ke FusionGet gagal: $1"
   }
 }

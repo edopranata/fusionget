@@ -29,9 +29,10 @@ fn relays_requests_and_reports_closed_app() {
     std::fs::create_dir_all(&data).unwrap();
 
     let add = serde_json::json!({ "type": "add", "url": "https://example.com/a", "cookies": "a=b" });
-    assert!(!ask(home.path(), serde_json::json!({ "type": "ping" })).ok);
-    assert!(!ask(home.path(), add.clone()).ok);
-    assert!(!ask(home.path(), serde_json::json!({ "type": "lain" })).ok);
+    let code = |message| ask(home.path(), message).code.unwrap();
+    assert_eq!(code(serde_json::json!({ "type": "ping" })), "appClosed");
+    assert_eq!(code(add.clone()), "appMoved");
+    assert_eq!(code(serde_json::json!({ "type": "lain" })), "invalidMessage");
 
     let listener = UnixListener::bind(data.join("ipc.sock")).unwrap();
     let app = std::thread::spawn(move || {

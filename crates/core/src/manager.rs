@@ -3,7 +3,7 @@ use crate::error::{Error, Result};
 use crate::filename;
 use crate::limiter::Limiter;
 use crate::manifest;
-use crate::model::{BrowserDownload, Download, Event, Inspection, Kind, NewDownload, Progress, Segment, Settings, Status};
+use crate::model::{BrowserDownload, Download, Event, Inspection, Kind, Language, NewDownload, Progress, Segment, Settings, Status};
 use crate::probe::{self, Fetcher};
 use crate::transfer::{self, Context, Outcome, Reporter};
 use reqwest::header::{self, HeaderMap, HeaderValue};
@@ -58,6 +58,7 @@ impl Manager {
             connections: 8,
             max_active: 3,
             speed_limit: 0,
+            language: Language::Auto,
         });
         let client = Client::builder()
             .user_agent(concat!("FusionGet/", env!("CARGO_PKG_VERSION")))
@@ -110,7 +111,7 @@ impl Manager {
         check_dir(&settings.dir)?;
         check_connections(settings.connections)?;
         if !(1..=10).contains(&settings.max_active) {
-            return Err(Error::InvalidInput("Unduhan bersamaan harus antara 1 dan 10".into()));
+            return Err(Error::InvalidMaxActive);
         }
         {
             let mut running = self.running();
@@ -425,7 +426,7 @@ impl Manager {
                 };
                 if let Err(error) = &fetcher {
                     download.status = Status::Failed;
-                    download.error = Some(error.to_string());
+                    download.error = Some(error.into());
                 }
                 db.save(&download)?;
                 (download, fetcher)
@@ -465,7 +466,7 @@ impl Manager {
                 Ok(Outcome::Cancelled) => d.status = Status::Paused,
                 Err(e) => {
                     d.status = Status::Failed;
-                    d.error = Some(e.to_string());
+                    d.error = Some(e.into());
                 }
             }
             if let Err(e) = self.db().save(&d) {
@@ -516,21 +517,21 @@ async fn in_time<T>(work: impl Future<Output = Result<T>>) -> Result<T> {
 }
 
 fn header_value(value: &str) -> Result<HeaderValue> {
-    HeaderValue::from_bytes(value.as_bytes()).map_err(|_| Error::InvalidInput("Header dari browser tidak valid".into()))
+    HeaderValue::from_bytes(value.as_bytes()).map_err(|_| Error::InvalidHeader)
 }
 
 fn check_dir(dir: &Path) -> Result<()> {
     if dir.is_absolute() {
         return Ok(());
     }
-    Err(Error::InvalidInput("Folder tujuan harus berupa path lengkap".into()))
+    Err(Error::InvalidFolder)
 }
 
 fn check_connections(connections: u32) -> Result<()> {
     if (1..=32).contains(&connections) {
         return Ok(());
     }
-    Err(Error::InvalidInput("Jumlah koneksi harus antara 1 dan 32".into()))
+    Err(Error::InvalidConnections)
 }
 
 fn now() -> i64 {

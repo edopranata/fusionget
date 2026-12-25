@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { api } from "../api";
+import { t } from "../i18n";
 import { attempt } from "../store";
 
 const version = ref("");
@@ -23,8 +24,8 @@ async function install() {
 
 <template>
   <p v-if="version" class="banner" role="status">
-    <span v-if="installing">Memasang FusionGet {{ version }}. Aplikasi akan terbuka kembali sendiri.</span>
-    <span v-else>FusionGet {{ version }} tersedia.</span>
-    <button :disabled="installing" @click="install">Perbarui sekarang</button>
+    <span v-if="installing">{{ t.updateInstalling(version) }}</span>
+    <span v-else>{{ t.updateAvailable(version) }}</span>
+    <button :disabled="installing" @click="install">{{ t.updateNow }}</button>
   </p>
 </template>

@@ -1,6 +1,6 @@
 //! Menguji engine terhadap server HTTP lokal yang bisa dibuat "nakal".
 
-use fusionget_core::{BrowserDownload, Download, Event, Kind, Manager, NewDownload, Settings, Status};
+use fusionget_core::{BrowserDownload, Failure, Download, Event, Kind, Manager, NewDownload, Settings, Status};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -266,7 +266,7 @@ async fn refuses_to_mix_changed_file_then_restarts() {
     server.delay_ms.store(0, SeqCst);
     manager.resume(id).await.unwrap();
     let d = wait(&manager, id, |d| d.status == Status::Failed).await;
-    assert!(d.error.unwrap().contains("berubah"));
+    assert_eq!(d.error.unwrap().code, "remoteChanged");
     manager.restart(id).await.unwrap();
     let d = wait_status(&manager, id, Status::Completed).await;
     assert_content(&d, server.size, 1);
@@ -306,7 +306,7 @@ async fn reports_missing_file_and_cleans_up() {
     server.gone.store(true, SeqCst);
     let id = manager.add(request(&url)).unwrap().id;
     let d = wait(&manager, id, |d| d.status == Status::Failed).await;
-    assert!(d.error.unwrap().contains("404"));
+    assert_eq!(d.error, Some(Failure::new("http", Some("404".into()))));
     assert!(manager.add(request("file:///etc/passwd")).is_err());
 }
 
@@ -343,7 +343,7 @@ async fn takes_over_authenticated_download_without_storing_cookies() {
     let manager = open(&dir);
     manager.start().unwrap();
     let lost = wait(&manager, id, |d| d.status == Status::Failed).await;
-    assert!(lost.error.unwrap().contains("Sesi login"));
+    assert_eq!(lost.error.unwrap().code, "sessionLost");
 
     // Klik ulang di browser melanjutkan unduhan yang sama, bukan membuat yang baru.
     server.delay_ms.store(0, SeqCst);

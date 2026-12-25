@@ -1,5 +1,5 @@
-use crate::error::Result;
-use crate::model::{Download, Kind, Segment, Settings, Status};
+use crate::error::{Failure, Result};
+use crate::model::{Download, Kind, Language, Segment, Settings, Status};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use std::path::{Path, PathBuf};
 
@@ -58,13 +58,18 @@ ALTER TABLE downloads ADD COLUMN parts_total INTEGER NOT NULL DEFAULT 0;
 PRAGMA user_version = 3;
 ";
 
+const SCHEMA_V4: &str = "
+ALTER TABLE settings ADD COLUMN language TEXT NOT NULL DEFAULT 'auto';
+PRAGMA user_version = 4;
+";
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
         let mut conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        for schema in [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3].iter().skip(version as usize) {
+        for schema in [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4].iter().skip(version as usize) {
             let tx = conn.transaction()?;
             tx.execute_batch(schema)?;
             tx.commit()?;
@@ -94,7 +99,7 @@ impl Db {
              resumable=?7, prepared=?8, etag=?9, last_modified=?10, completed_at=?11, named=?12,
              referrer=?13, user_agent=?14, needs_cookies=?15, parts_done=?16, parts_total=?17 WHERE id=?1",
             params![
-                d.id, d.file_name, d.total, d.downloaded, d.status.as_str(), d.error,
+                d.id, d.file_name, d.total, d.downloaded, d.status.as_str(), d.error.as_ref().map(Failure::to_stored),
                 d.resumable, d.prepared, d.etag, d.last_modified, d.completed_at, d.named,
                 d.referrer, d.user_agent, d.needs_cookies, d.parts_done, d.parts_total
             ],
@@ -154,12 +159,13 @@ impl Db {
     pub fn settings(&self) -> Result<Option<Settings>> {
         Ok(self
             .conn
-            .query_row("SELECT dir, connections, max_active, speed_limit FROM settings", [], |r| {
+            .query_row("SELECT dir, connections, max_active, speed_limit, language FROM settings", [], |r| {
                 Ok(Settings {
                     dir: PathBuf::from(r.get::<_, String>(0)?),
                     connections: r.get(1)?,
                     max_active: r.get(2)?,
                     speed_limit: r.get(3)?,
+                    language: Language::parse(&r.get::<_, String>(4)?),
                 })
             })
             .optional()?)
@@ -167,9 +173,9 @@ impl Db {
 
     pub fn save_settings(&mut self, s: &Settings) -> Result<()> {
         self.conn.execute(
-            "INSERT OR REPLACE INTO settings (id, dir, connections, max_active, speed_limit)
-             VALUES (1, ?1, ?2, ?3, ?4)",
-            params![s.dir.to_string_lossy(), s.connections, s.max_active, s.speed_limit],
+            "INSERT OR REPLACE INTO settings (id, dir, connections, max_active, speed_limit, language)
+             VALUES (1, ?1, ?2, ?3, ?4, ?5)",
+            params![s.dir.to_string_lossy(), s.connections, s.max_active, s.speed_limit, s.language.as_str()],
         )?;
         Ok(())
     }
@@ -206,7 +212,7 @@ fn read_download(r: &Row) -> rusqlite::Result<Download> {
         total: r.get("total")?,
         downloaded: r.get("downloaded")?,
         status: Status::parse(&r.get::<_, String>("status")?),
-        error: r.get("error")?,
+        error: r.get::<_, Option<String>>("error")?.map(Failure::from_stored),
         resumable: r.get("resumable")?,
         prepared: r.get("prepared")?,
         named: r.get("named")?,
@@ -224,4 +230,35 @@ fn read_download(r: &Row) -> rusqlite::Result<Download> {
         completed_at: r.get("completed_at")?,
         segments: Vec::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upgrades_a_0_1_0_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.db");
+        let old = Connection::open(&path).unwrap();
+        for schema in [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3] {
+            old.execute_batch(schema).unwrap();
+        }
+        old.execute_batch(
+            "INSERT INTO settings VALUES (1, '/unduhan', 4, 2, 100);
+             INSERT INTO downloads (url, file_name, dir, status, error, connections, created_at)
+             VALUES ('http://a/b', 'b', '/unduhan', 'failed', 'Server menjawab HTTP 404', 4, 0);",
+        )
+        .unwrap();
+        drop(old);
+
+        let mut db = Db::open(&path).unwrap();
+        let mut settings = db.settings().unwrap().unwrap();
+        assert_eq!((settings.connections, settings.language), (4, Language::Auto));
+        let old_error = Failure::new("other", Some("Server menjawab HTTP 404".into()));
+        assert_eq!(db.list().unwrap()[0].error, Some(old_error));
+        settings.language = Language::En;
+        db.save_settings(&settings).unwrap();
+        assert_eq!(db.settings().unwrap(), Some(settings));
+    }
 }

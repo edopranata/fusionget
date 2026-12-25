@@ -3,6 +3,7 @@
 mod browser;
 mod commands;
 mod ipc;
+mod language;
 mod tray;
 mod update;
 
@@ -28,6 +29,7 @@ fn main() {
             commands::resume_all,
             commands::get_settings,
             commands::update_settings,
+            commands::system_language,
             commands::open_file,
             commands::reveal_file,
             update::check_update,
@@ -47,7 +49,7 @@ fn main() {
                 .with_file_name(format!("fusionget-ffmpeg{}", std::env::consts::EXE_SUFFIX));
             let manager = Manager::open(&data_dir.join("fusionget.db"), default_dir, ffmpeg)?;
             app.manage(manager.clone());
-            tray::create(app.handle())?;
+            tray::create(app.handle(), manager.settings().language)?;
             // Aplikasi tetap berguna walau integrasi browser gagal.
             if let Err(e) = browser::register(&data_dir) {
                 eprintln!("gagal mendaftarkan integrasi browser: {e}");

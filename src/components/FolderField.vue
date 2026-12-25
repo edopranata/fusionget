@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { open } from "@tauri-apps/plugin-dialog";
+import { t } from "../i18n";
 import { attempt } from "../store";
 
 const dir = defineModel<string>({ required: true });
@@ -12,10 +13,10 @@ const pick = () =>
 
 <template>
   <label>
-    Simpan di
+    {{ t.saveIn }}
     <span class="row">
       <input v-model="dir" required spellcheck="false" />
-      <button type="button" @click="pick">Pilih…</button>
+      <button type="button" @click="pick">{{ t.choose }}</button>
     </span>
   </label>
 </template>

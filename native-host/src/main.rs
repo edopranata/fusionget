@@ -1,6 +1,9 @@
 //! Perantara native messaging: browser <-> stdin/stdout <-> IPC <-> FusionGet.
 //! stdout hanya boleh berisi pesan protokol.
 
+// Proses ini hanya membuat segelintir jawaban; ukurannya tidak penting.
+#![allow(clippy::result_large_err)]
+
 use fusionget_ipc::{app_path_file, endpoint, read, write, Reply, Request};
 use std::io::{self, stdin, stdout, Read, Write};
 use std::path::{Path, PathBuf};
@@ -16,21 +19,21 @@ fn main() -> io::Result<()> {
         let request = match read::<Request>(stdin().lock()) {
             Ok(Some(request)) => request,
             Ok(None) => return Ok(()),
-            Err(e) => return write(stdout().lock(), &Reply::failure(format!("Pesan tidak valid: {e}"))),
+            Err(e) => return write(stdout().lock(), &Reply::invalid_message(e)),
         };
-        let reply = forward(request).unwrap_or_else(Reply::failure);
+        let reply = forward(request).unwrap_or_else(|failure| failure);
         write(stdout().lock(), &reply)?;
     }
 }
 
-fn forward(request: Request) -> Result<Reply, String> {
-    let path = endpoint().ok_or("Folder data pengguna tidak ditemukan")?;
+fn forward(request: Request) -> Result<Reply, Reply> {
+    let path = endpoint().ok_or_else(|| connection("user data folder not found"))?;
     let mut stream = match (connect(&path), &request) {
         (Ok(stream), _) => stream,
         // Hanya unduhan yang boleh membuka aplikasi.
-        (Err(_), Request::Ping | Request::Inspect(_)) => return Err("FusionGet belum berjalan".into()),
+        (Err(_), Request::Ping | Request::Inspect(_)) => return Err(Reply::failure("appClosed", None, "FusionGet is not running")),
         (Err(_), _) => {
-            launch().map_err(|e| format!("FusionGet tidak bisa dijalankan: {e}"))?;
+            launch()?;
             wait_for_app(&path)?
         }
     };
@@ -43,10 +46,15 @@ fn forward(request: Request) -> Result<Reply, String> {
     });
     match receiver.recv_timeout(REPLY_TIMEOUT) {
         Ok(Ok(Some(reply))) => Ok(reply),
-        Ok(Ok(None)) => Err("FusionGet menutup koneksi".into()),
-        Ok(Err(e)) => Err(format!("Gangguan komunikasi: {e}")),
-        Err(_) => Err("FusionGet terlalu lama menjawab".into()),
+        Ok(Ok(None)) => Err(connection("closed by the app")),
+        Ok(Err(e)) => Err(connection(e)),
+        Err(_) => Err(Reply::failure("appTimeout", None, "FusionGet took too long to answer")),
     }
+}
+
+fn connection(error: impl ToString) -> Reply {
+    let detail = error.to_string();
+    Reply::failure("connection", Some(detail.clone()), format!("Connection to FusionGet failed: {detail}"))
 }
 
 trait Stream: Read + Write + Send {}
@@ -72,7 +80,7 @@ fn connect(path: &Path) -> io::Result<Box<dyn Stream>> {
     }
 }
 
-fn wait_for_app(path: &Path) -> Result<Box<dyn Stream>, String> {
+fn wait_for_app(path: &Path) -> Result<Box<dyn Stream>, Reply> {
     let deadline = Instant::now() + START_TIMEOUT;
     while Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(100));
@@ -80,16 +88,19 @@ fn wait_for_app(path: &Path) -> Result<Box<dyn Stream>, String> {
             return Ok(stream);
         }
     }
-    Err("FusionGet terlalu lama dibuka".into())
+    Err(Reply::failure("appTimeout", None, "FusionGet took too long to open"))
 }
 
-fn launch() -> io::Result<()> {
-    let file = app_path_file().ok_or(io::ErrorKind::NotFound)?;
-    let app = PathBuf::from(std::fs::read_to_string(file)?.trim());
-    if !app.is_file() {
-        return Err(io::Error::new(io::ErrorKind::NotFound, "aplikasi sudah dipindahkan; buka sekali secara manual"));
-    }
-    spawn_detached(&app)
+fn launch() -> Result<(), Reply> {
+    let app = app_path_file()
+        .and_then(|file| std::fs::read_to_string(file).ok())
+        .map(|path| PathBuf::from(path.trim()))
+        .filter(|app| app.is_file())
+        .ok_or_else(|| Reply::failure("appMoved", None, "FusionGet was not found; open it once yourself"))?;
+    spawn_detached(&app).map_err(|e| {
+        let detail = e.to_string();
+        Reply::failure("appLaunch", Some(detail.clone()), format!("FusionGet couldn't be opened: {detail}"))
+    })
 }
 
 #[cfg(unix)]

@@ -1,6 +1,6 @@
 //! Menerima permintaan dari `fusionget-host`.
 
-use fusionget_core::{BrowserDownload, Kind, Manager};
+use fusionget_core::{BrowserDownload, Error, Failure, Kind, Manager};
 use fusionget_ipc::{body_length, encode, endpoint, Add, Media, Reply, Request};
 use std::io;
 use std::time::Duration;
@@ -58,6 +58,11 @@ fn convert(add: Add) -> BrowserDownload {
     }
 }
 
+fn failure(error: Error) -> Reply {
+    let Failure { code, detail } = (&error).into();
+    Reply::failure(&code, detail, error)
+}
+
 async fn handle(mut stream: impl AsyncRead + AsyncWrite + Unpin, manager: Manager) -> io::Result<()> {
     let request = tokio::time::timeout(READ_TIMEOUT, async {
         let mut header = [0; 4];
@@ -71,7 +76,7 @@ async fn handle(mut stream: impl AsyncRead + AsyncWrite + Unpin, manager: Manage
         Ok(Request::Ping) => Reply::success(),
         Ok(Request::Add(add)) => match manager.add_from_browser(convert(add)).await {
             Ok(_) => Reply::success(),
-            Err(e) => Reply::failure(e),
+            Err(e) => failure(e),
         },
         Ok(Request::Inspect(add)) => match manager.inspect(convert(add)).await {
             Ok(found) => {
@@ -79,9 +84,9 @@ async fn handle(mut stream: impl AsyncRead + AsyncWrite + Unpin, manager: Manage
                 let media = Media { duration: found.duration, heights, children: found.children };
                 Reply { media: Some(media), ..Reply::success() }
             }
-            Err(e) => Reply::failure(e),
+            Err(e) => failure(e),
         },
-        Err(e) => Reply::failure(e),
+        Err(e) => Reply::invalid_message(e),
     };
     stream.write_all(&encode(&reply)?).await?;
     stream.flush().await?;

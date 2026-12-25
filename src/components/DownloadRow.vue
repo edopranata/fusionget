@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { api, type Download } from "../api";
-import { bytes, duration, statusLabel } from "../format";
+import { bytes, duration } from "../format";
+import { errorText, t } from "../i18n";
 import { attempt, rates } from "../store";
 import SegmentBar from "./SegmentBar.vue";
 
@@ -16,7 +17,7 @@ const size = computed(() => {
   if (partsTotal) return `${bytes(downloaded)} (${Math.floor((partsDone / partsTotal) * 100)}%)`;
   if (total === null) return downloaded ? bytes(downloaded) : "";
   const percent = total ? Math.floor((downloaded / total) * 100) : 0;
-  return `${bytes(downloaded)} dari ${bytes(total)} (${percent}%)`;
+  return t.value.progress(bytes(downloaded), bytes(total), percent);
 });
 /** Semua potongan stream sudah ada; FFmpeg sedang menyatukannya. */
 const merging = computed(() => {
@@ -32,32 +33,32 @@ const connections = computed(() => props.download.segments.filter((s) => s.curre
       <strong :title="download.url">{{ download.fileName }}</strong>
       <div class="actions">
         <template v-if="download.status === 'completed'">
-          <button @click="attempt(() => api.open(id))">Buka</button>
-          <button @click="attempt(() => api.reveal(id))">Lihat folder</button>
+          <button @click="attempt(() => api.open(id))">{{ t.open }}</button>
+          <button @click="attempt(() => api.reveal(id))">{{ t.showInFolder }}</button>
         </template>
         <button v-if="download.status === 'downloading' || download.status === 'queued'" @click="attempt(() => api.pause(id))">
-          Jeda
+          {{ t.pause }}
         </button>
         <button v-if="download.status === 'paused' || download.status === 'failed'" @click="attempt(() => api.resume(id))">
-          {{ download.status === "failed" ? "Coba lagi" : "Lanjutkan" }}
+          {{ download.status === "failed" ? t.retry : t.resume }}
         </button>
-        <button v-if="download.status === 'failed'" @click="attempt(() => api.restart(id))">Mulai ulang</button>
-        <button @click="emit('remove')">Hapus</button>
+        <button v-if="download.status === 'failed'" @click="attempt(() => api.restart(id))">{{ t.startOver }}</button>
+        <button @click="emit('remove')">{{ t.remove }}</button>
       </div>
     </div>
     <SegmentBar :download="download" />
     <div class="meta">
-      <span class="status" :class="download.status">{{ merging ? "Menggabungkan" : statusLabel[download.status] }}</span>
+      <span class="status" :class="download.status">{{ merging ? t.merging : t.status[download.status] }}</span>
       <span v-if="size">{{ size }}</span>
       <template v-if="download.status === 'downloading' && rate && !merging">
-        <span>{{ bytes(rate.speed) }}/dtk</span>
-        <span v-if="rate.eta !== null">sisa {{ duration(rate.eta) }}</span>
-        <span v-if="connections">{{ connections }} segmen aktif</span>
+        <span>{{ t.speed(bytes(rate.speed)) }}</span>
+        <span v-if="rate.eta !== null">{{ t.remaining(duration(rate.eta)) }}</span>
+        <span v-if="connections">{{ t.activeSegments(connections) }}</span>
       </template>
       <span v-if="!download.resumable && download.total !== null && download.status !== 'completed'">
-        Server tidak mendukung lanjutkan
+        {{ t.notResumable }}
       </span>
     </div>
-    <p v-if="download.error" class="error">{{ download.error }}</p>
+    <p v-if="download.error" class="error">{{ errorText(download.error) }}</p>
   </li>
 </template>

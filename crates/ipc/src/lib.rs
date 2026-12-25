@@ -40,6 +40,11 @@ pub struct Reply {
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// Menentukan terjemahan di ekstensi; `error` hanya cadangan berbahasa Inggris.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -56,11 +61,30 @@ pub struct Media {
 
 impl Reply {
     pub fn success() -> Self {
-        Self { ok: true, error: None, version: Some(env!("CARGO_PKG_VERSION").into()), media: None }
+        Self {
+            ok: true,
+            error: None,
+            code: None,
+            detail: None,
+            version: Some(env!("CARGO_PKG_VERSION").into()),
+            media: None,
+        }
     }
 
-    pub fn failure(error: impl ToString) -> Self {
-        Self { ok: false, error: Some(error.to_string()), version: None, media: None }
+    pub fn failure(code: &str, detail: Option<String>, error: impl ToString) -> Self {
+        Self {
+            ok: false,
+            error: Some(error.to_string()),
+            code: Some(code.into()),
+            detail,
+            version: None,
+            media: None,
+        }
+    }
+
+    pub fn invalid_message(error: impl ToString) -> Self {
+        let detail = error.to_string();
+        Self::failure("invalidMessage", Some(detail.clone()), format!("Invalid message: {detail}"))
     }
 }
 
@@ -97,7 +121,7 @@ pub fn encode(message: &impl Serialize) -> io::Result<Vec<u8>> {
 pub fn body_length(header: [u8; 4]) -> io::Result<usize> {
     match u32::from_le_bytes(header) as usize {
         length if length <= MAX_MESSAGE => Ok(length),
-        _ => Err(io::Error::new(io::ErrorKind::InvalidData, "pesan terlalu besar")),
+        _ => Err(io::Error::new(io::ErrorKind::InvalidData, "message is too large")),
     }
 }
 

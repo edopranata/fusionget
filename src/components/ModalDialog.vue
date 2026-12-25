@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import { t } from "../i18n";
 
 defineProps<{ title: string }>();
 const emit = defineEmits<{ close: []; submit: [] }>();
@@ -13,7 +14,7 @@ onMounted(() => dialog.value?.showModal());
       <h2>{{ title }}</h2>
       <slot />
       <footer>
-        <button type="button" @click="emit('close')">Batal</button>
+        <button type="button" @click="emit('close')">{{ t.cancel }}</button>
         <slot name="action" />
       </footer>
     </form>

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { reactive, ref } from "vue";
-import { api, type Settings } from "../api";
+import { api, type Failure, type Settings } from "../api";
+import { errorText, t } from "../i18n";
+import { toFailure } from "../store";
 import FolderField from "./FolderField.vue";
 import ModalDialog from "./ModalDialog.vue";
 
 const props = defineProps<{ settings: Settings }>();
 const emit = defineEmits<{ close: [] }>();
 const form = reactive({ url: "", fileName: "", dir: props.settings.dir, connections: props.settings.connections });
-const error = ref("");
+const error = ref<Failure>();
 const busy = ref(false);
 
 async function submit() {
@@ -16,7 +18,7 @@ async function submit() {
     await api.add({ ...form });
     emit("close");
   } catch (e) {
-    error.value = String(e);
+    error.value = toFailure(e);
   } finally {
     busy.value = false;
   }
@@ -24,12 +26,12 @@ async function submit() {
 </script>
 
 <template>
-  <ModalDialog title="Tambah unduhan" @close="emit('close')" @submit="submit">
+  <ModalDialog :title="t.addDownload" @close="emit('close')" @submit="submit">
     <label>URL <input v-model="form.url" type="url" required autofocus placeholder="https://" spellcheck="false" /></label>
-    <label>Nama file <input v-model="form.fileName" placeholder="Otomatis dari server" spellcheck="false" /></label>
+    <label>{{ t.fileName }} <input v-model="form.fileName" :placeholder="t.fileNameHint" spellcheck="false" /></label>
     <FolderField v-model="form.dir" />
-    <label>Koneksi <input v-model.number="form.connections" type="number" min="1" max="32" required /></label>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <template #action><button class="primary" :disabled="busy">Unduh</button></template>
+    <label>{{ t.connections }} <input v-model.number="form.connections" type="number" min="1" max="32" required /></label>
+    <p v-if="error" class="error" role="alert">{{ errorText(error) }}</p>
+    <template #action><button class="primary" :disabled="busy">{{ t.download }}</button></template>
   </ModalDialog>
 </template>

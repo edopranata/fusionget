@@ -11,6 +11,6 @@ mod probe;
 mod stream;
 mod transfer;
 
-pub use error::{Error, Result};
+pub use error::{Error, Failure, Result};
 pub use manager::Manager;
-pub use model::{BrowserDownload, Download, Event, Inspection, Kind, NewDownload, Progress, Quality, Segment, Settings, Status};
+pub use model::{BrowserDownload, Download, Event, Inspection, Kind, Language, NewDownload, Progress, Quality, Segment, Settings, Status};

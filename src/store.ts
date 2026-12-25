@@ -1,22 +1,28 @@
 import { listen } from "@tauri-apps/api/event";
 import { computed, reactive, ref } from "vue";
-import { api, type Download, type Progress } from "./api";
+import { api, type Download, type Failure, type Progress } from "./api";
 
 export const downloads = reactive(new Map<number, Download>());
 export const rates = reactive(new Map<number, { speed: number; eta: number | null }>());
-export const message = ref("");
+export const failure = ref<Failure>();
 
 export const sorted = computed(() => [...downloads.values()].sort((a, b) => b.id - a.id));
 export const totalSpeed = computed(() => [...rates.values()].reduce((sum, r) => sum + r.speed, 0));
+
+/** Perintah aplikasi menolak dengan `Failure`; plugin dan browser dengan teks atau Error. */
+export function toFailure(error: unknown): Failure {
+  if (typeof error === "object" && error && "code" in error) return error as Failure;
+  return { code: "other", detail: String(error) };
+}
 
 /** Menjalankan aksi dan menampilkan pesan bila gagal. */
 export async function attempt(action: () => Promise<unknown>): Promise<boolean> {
   try {
     await action();
-    message.value = "";
+    failure.value = undefined;
     return true;
   } catch (error) {
-    message.value = String(error);
+    failure.value = toFailure(error);
     return false;
   }
 }

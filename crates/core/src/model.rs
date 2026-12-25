@@ -1,3 +1,4 @@
+use crate::error::Failure;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -110,7 +111,7 @@ pub struct Download {
     pub total: Option<u64>,
     pub downloaded: u64,
     pub status: Status,
-    pub error: Option<String>,
+    pub error: Option<Failure>,
     pub resumable: bool,
     pub connections: u32,
     pub created_at: i64,
@@ -198,6 +199,34 @@ pub struct Settings {
     pub max_active: u32,
     /// Byte per detik untuk semua unduhan; 0 berarti tanpa batas.
     pub speed_limit: u64,
+    pub language: Language,
+}
+
+/// Bahasa antarmuka; `Auto` mengikuti sistem operasi.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    Auto,
+    En,
+    Id,
+}
+
+impl Language {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Language::Auto => "auto",
+            Language::En => "en",
+            Language::Id => "id",
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Self {
+        match value {
+            "en" => Language::En,
+            "id" => Language::Id,
+            _ => Language::Auto,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]

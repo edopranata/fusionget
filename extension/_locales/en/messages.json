@@ -46,5 +46,68 @@
   },
   "openApp": {
     "message": "Open FusionGet to choose the quality."
+  },
+  "error_http": {
+    "message": "The server answered HTTP $1."
+  },
+  "error_invalidUrl": {
+    "message": "Invalid address."
+  },
+  "error_invalidHeader": {
+    "message": "The browser sent invalid data."
+  },
+  "error_invalidFolder": {
+    "message": "The download folder set in FusionGet is not valid."
+  },
+  "error_browserMismatch": {
+    "message": "The server sent something different from what the browser received."
+  },
+  "error_protected": {
+    "message": "This video is protected by DRM and can't be downloaded."
+  },
+  "error_live": {
+    "message": "Live streams aren't supported yet."
+  },
+  "error_streamUnsupported": {
+    "message": "This kind of video stream isn't supported yet ($1)."
+  },
+  "error_streamInvalid": {
+    "message": "The video stream can't be read ($1)."
+  },
+  "error_timeout": {
+    "message": "The server took too long to answer."
+  },
+  "error_incomplete": {
+    "message": "The connection was lost."
+  },
+  "error_network": {
+    "message": "Network problem: $1"
+  },
+  "error_io": {
+    "message": "Couldn't access the file: $1"
+  },
+  "error_database": {
+    "message": "FusionGet database problem: $1"
+  },
+  "error_busy": {
+    "message": "This download is busy. Try again."
+  },
+  "error_invalidMessage": {
+    "message": "FusionGet and the extension don't match. Update both."
+  },
+  "error_appClosed": {
+    "message": "FusionGet is closed."
+  },
+  "error_appMoved": {
+    "message": "FusionGet was not found. Open it once yourself."
+  },
+  "error_appLaunch": {
+    "message": "FusionGet couldn't be opened: $1"
+  },
+  "error_appTimeout": {
+    "message": "FusionGet took too long to answer."
+  },
+  "error_connection": {
+    "message": "The connection to FusionGet failed: $1"
   }
 }

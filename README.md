@@ -4,7 +4,7 @@ A fast, open-source download manager for the desktop, built with Rust, Tauri 2 a
 
 [Website](https://edopranata.github.io/fusionget/) · [Architecture (Indonesian)](blueprint_arsitektur_fusion_download_manager.md)
 
-> **Early version (0.1).** Tested by hand on macOS only; the Windows and Linux packages pass the automated tests. The interface is in Indonesian.
+> **Early version (0.1).** Tested by hand on macOS only; the Windows and Linux packages pass the automated tests.
 
 ## Install
 
@@ -24,6 +24,7 @@ The packages have no Apple or Microsoft certificate yet, so the system warns you
 - Chrome, Edge, Chromium and Brave extension that hands downloads over, including ones that need a login.
 - Detects videos on web pages and saves HLS and DASH streams as MP4 in the quality you choose, without re-encoding.
 - Queue, global speed limit, per-segment progress and system tray.
+- Interface in English and Indonesian.
 
 Not supported: DRM-protected video, live streams, and YouTube.
 

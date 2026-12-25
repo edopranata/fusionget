@@ -24,7 +24,7 @@ const MAX_ENCRYPTED: usize = 256 * 1024 * 1024;
 
 pub(crate) async fn run(ctx: Arc<Context>, d: &mut Download, reporter: &impl Reporter) -> Result<Outcome> {
     if !ctx.ffmpeg.is_file() {
-        return Err(Error::Unsupported("FFmpeg bawaan FusionGet tidak ditemukan; pasang ulang aplikasinya".into()));
+        return Err(Error::MissingFfmpeg);
     }
     // Manifes selalu dimuat ulang karena alamat potongannya sering kedaluwarsa.
     let plan = tokio::select! {
@@ -212,7 +212,7 @@ impl Shared {
         if let Some((start, _)) = fragment.range {
             let matches = probe::content_range(response.headers()).is_some_and(|(at, _)| at == start);
             if response.status() != StatusCode::PARTIAL_CONTENT || !matches {
-                return Err(Error::Unsupported("Server tidak mendukung stream jenis ini".into()));
+                return Err(Error::StreamUnsupported("the server ignores byte ranges"));
             }
         }
 
@@ -230,7 +230,7 @@ impl Shared {
             }
             encrypted.extend_from_slice(&chunk);
             if encrypted.len() > MAX_ENCRYPTED {
-                return Err(Error::Unsupported("Potongan terenkripsi terlalu besar".into()));
+                return Err(Error::StreamInvalid("an encrypted part is too large"));
             }
         }
         if fragment.range.is_some_and(|(_, length)| *received != length) {
@@ -239,7 +239,7 @@ impl Shared {
         if let Some((key, iv)) = key {
             let plain = cbc::Decryptor::<Aes128>::new(&key.into(), &(*iv).into())
                 .decrypt_padded::<Pkcs7>(&mut encrypted)
-                .map_err(|_| Error::Unsupported("Stream tidak bisa didekripsi".into()))?;
+                .map_err(|_| Error::StreamInvalid("decryption failed"))?;
             file.write_all(plain).await?;
         }
         file.flush().await?;
@@ -255,7 +255,7 @@ impl Shared {
             return Ok(*key);
         }
         let body = probe::check_status(self.ctx.fetcher.get(url.clone()).send().await?)?.bytes().await?;
-        let key = body[..].try_into().map_err(|_| Error::Unsupported("Kunci enkripsi HLS tidak valid".into()))?;
+        let key = body[..].try_into().map_err(|_| Error::StreamInvalid("invalid HLS encryption key"))?;
         keys.insert(url.clone(), key);
         Ok(key)
     }
@@ -294,6 +294,6 @@ async fn mux(ffmpeg: &Path, dir: &Path, plan: &Plan, output: &Path) -> Result<()
         return Ok(());
     }
     let log = String::from_utf8_lossy(&result.stderr);
-    let reason = log.lines().last().unwrap_or("tanpa pesan");
-    Err(Error::Unsupported(format!("Video gagal digabungkan: {reason}")))
+    let reason = log.lines().last().unwrap_or("no message");
+    Err(Error::Merge(reason.into()))
 }

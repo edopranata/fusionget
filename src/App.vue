@@ -6,8 +6,9 @@ import DownloadRow from "./components/DownloadRow.vue";
 import RemoveDialog from "./components/RemoveDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import UpdateBanner from "./components/UpdateBanner.vue";
-import { bytes, statusLabel } from "./format";
-import { attempt, connect, message, sorted, totalSpeed } from "./store";
+import { bytes } from "./format";
+import { errorText, language, systemLanguage, t } from "./i18n";
+import { attempt, connect, failure, sorted, totalSpeed } from "./store";
 
 type Filter = Status | "all";
 const filters: Filter[] = ["all", "downloading", "queued", "paused", "completed", "failed"];
@@ -15,49 +16,56 @@ const filter = ref<Filter>("all");
 const settings = ref<Settings>();
 const open = ref<"add" | "settings">();
 const removing = ref<Download>();
+/** Mencegah pesan "belum ada unduhan" tampil sekilas sebelum daftar dimuat. */
+const loading = ref(true);
 
 const visible = computed(() => sorted.value.filter((d) => filter.value === "all" || d.status === filter.value));
 const count = (f: Filter) => (f === "all" ? sorted.value.length : sorted.value.filter((d) => d.status === f).length);
 
 function saved(value: Settings) {
   settings.value = value;
+  language.value = value.language;
   open.value = undefined;
 }
 
 onMounted(() =>
   attempt(async () => {
-    settings.value = await api.settings();
+    const [loaded, system] = await Promise.all([api.settings(), api.systemLanguage()]);
+    systemLanguage.value = system;
+    language.value = loaded.language;
+    settings.value = loaded;
     await connect();
+    loading.value = false;
   }),
 );
 </script>
 
 <template>
-  <nav aria-label="Filter unduhan">
+  <nav :aria-label="t.filterLabel">
     <h1>FusionGet</h1>
     <button v-for="f in filters" :key="f" :class="{ selected: filter === f }" :aria-pressed="filter === f" @click="filter = f">
-      <span>{{ f === "all" ? "Semua" : statusLabel[f] }}</span>
+      <span>{{ f === "all" ? t.all : t.status[f] }}</span>
       <span class="count">{{ count(f) }}</span>
     </button>
-    <button class="bottom" :disabled="!settings" @click="open = 'settings'">Pengaturan</button>
+    <button class="bottom" :disabled="!settings" @click="open = 'settings'">{{ t.settings }}</button>
   </nav>
 
   <main>
     <header>
-      <button class="primary" :disabled="!settings" @click="open = 'add'">Tambah unduhan</button>
-      <button @click="attempt(api.pauseAll)">Jeda semua</button>
-      <button @click="attempt(api.resumeAll)">Lanjutkan semua</button>
-      <span class="speed">{{ bytes(totalSpeed) }}/dtk</span>
+      <button class="primary" :disabled="!settings" @click="open = 'add'">{{ t.addDownload }}</button>
+      <button @click="attempt(api.pauseAll)">{{ t.pauseAll }}</button>
+      <button @click="attempt(api.resumeAll)">{{ t.resumeAll }}</button>
+      <span class="speed">{{ t.speed(bytes(totalSpeed)) }}</span>
     </header>
     <UpdateBanner />
-    <p v-if="message" class="error banner" role="alert">
-      {{ message }} <button @click="message = ''">Tutup</button>
+    <p v-if="failure" class="error banner" role="alert">
+      {{ errorText(failure) }} <button @click="failure = undefined">{{ t.dismiss }}</button>
     </p>
     <ul v-if="visible.length">
       <DownloadRow v-for="d in visible" :key="d.id" :download="d" @remove="removing = d" />
     </ul>
-    <div v-else class="empty">
-      <p>{{ filter === "all" ? "Belum ada unduhan. Tambahkan URL untuk memulai." : "Tidak ada unduhan di sini." }}</p>
+    <div v-else-if="!loading" class="empty">
+      <p>{{ filter === "all" ? t.emptyAll : t.emptyFilter }}</p>
     </div>
   </main>
 

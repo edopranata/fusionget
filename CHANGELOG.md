@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Features
+
+- The app is now in English and Indonesian. It follows your system's language; you can choose another one in Settings.
+
+### Fixes
+
+- The extension shows errors from the app in the browser's language instead of always in Indonesian.
+
 ## [0.1.0] - 2026-12-25
 
 First public release. This is an early version: please report problems.

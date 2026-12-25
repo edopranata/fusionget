@@ -19,7 +19,7 @@ h1 { font-size: 17px; margin: 4px 10px 14px; }
 h2 { font-size: 16px; margin: 0; }
 p { margin: 0; }
 
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button {
   padding: 5px 11px; border: 1px solid var(--line); border-radius: 6px;
   background: var(--bg); white-space: nowrap; cursor: pointer;
@@ -67,7 +67,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 dialog form { display: grid; gap: 14px; }
 dialog label { display: grid; gap: 4px; }
 dialog label.check { display: flex; align-items: center; gap: 8px; }
-dialog input:not([type="checkbox"]) { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--side); }
+dialog input:not([type="checkbox"]), dialog select { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--side); }
 dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
 .row { display: flex; gap: 8px; }
 .break { overflow-wrap: anywhere; }
