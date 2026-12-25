@@ -12,9 +12,10 @@ A fast, open-source download manager for the desktop, built with Rust, Tauri 2 a
 - Pause and resume, also after the app is closed or crashes.
 - Refuses to resume when the file on the server has changed, instead of producing a corrupt file.
 - Uses fewer connections when a server rejects parallel requests.
+- Chrome, Edge, Chromium and Brave extension that hands downloads over, including ones that need a login.
 - Queue, global speed limit, per-segment progress and system tray.
 
-Planned: browser extension, then HLS/DASH. DRM-protected content and a YouTube extractor are out of scope.
+Planned: video detection with HLS/DASH. DRM-protected content and a YouTube extractor are out of scope.
 
 ## Build
 
@@ -23,14 +24,29 @@ Requires stable Rust, Node 22+ and the [Tauri prerequisites](https://v2.tauri.ap
 ```bash
 npm install
 npm run tauri dev      # development
-npm test               # engine tests
+npm test               # engine and native host tests
 npm run tauri build    # installer for the current OS
 ```
+
+## Browser extension
+
+The extension is not in the Chrome Web Store yet.
+
+1. Open FusionGet once. It registers itself with the browsers installed for your user account.
+2. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the `extension` folder.
+
+FusionGet checks that the server will serve the file before the browser's own download is cancelled. If that check fails, the browser carries on. Small files (under 1 MB by default) and form results stay in the browser.
+
+To make logged-in downloads work, the extension sends the cookies for the download's address to the app on your computer. They are kept in memory only. After restarting FusionGet, click the download in the browser again to continue it.
+
+Browsers installed as Snap or Flatpak may block the connection to the app.
 
 ## Layout
 
 - `crates/core`: download engine, queue and SQLite storage, independent of Tauri
-- `src-tauri`: window, tray and the commands that connect the engine to the UI
+- `native-host`, `crates/ipc`: bridge between the browser and the app
+- `extension`: browser extension (Manifest V3)
+- `src-tauri`: window, tray, browser registration and the commands that connect the engine to the UI
 - `src`: Vue 3 interface
 
 ## License

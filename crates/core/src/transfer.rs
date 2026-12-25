@@ -1,9 +1,10 @@
 use crate::error::{Error, Result};
 use crate::limiter::Limiter;
 use crate::model::{Download, Progress, Segment};
+use crate::probe::Fetcher;
 use crate::{filename, probe};
 use reqwest::header::{self, HeaderMap};
-use reqwest::{Client, StatusCode};
+use reqwest::StatusCode;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -20,7 +21,7 @@ const CHECKPOINT: Duration = Duration::from_secs(3);
 const MAX_RETRIES: u32 = 5;
 
 pub(crate) struct Context {
-    pub client: Client,
+    pub fetcher: Fetcher,
     pub limiter: Arc<Limiter>,
     pub cancel: CancellationToken,
 }
@@ -47,7 +48,7 @@ pub(crate) async fn run(ctx: Arc<Context>, d: &mut Download, reporter: &impl Rep
     if !d.prepared {
         let found = tokio::select! {
             _ = ctx.cancel.cancelled() => return Ok(Outcome::Cancelled),
-            found = probe_with_retry(&ctx.client, &d.url) => found?,
+            found = probe_with_retry(&ctx.fetcher, &d.url) => found?,
         };
         prepare(d, found)?;
         reporter.updated(d)?;
@@ -148,10 +149,10 @@ async fn supervise(
     }
 }
 
-async fn probe_with_retry(client: &Client, url: &str) -> Result<probe::Probe> {
+async fn probe_with_retry(fetcher: &Fetcher, url: &str) -> Result<probe::Probe> {
     let mut attempt = 0;
     loop {
-        match probe::probe(client, url).await {
+        match probe::probe(fetcher, url).await {
             Err(e) if e.is_transient() && attempt < 3 => {
                 tokio::time::sleep(backoff(attempt, &e)).await;
                 attempt += 1;
@@ -372,9 +373,8 @@ impl Shared {
         }
         let mut request = self
             .ctx
-            .client
+            .fetcher
             .get(&self.source.url)
-            .header(header::ACCEPT_ENCODING, "identity")
             .header(header::RANGE, format!("bytes={}-{}", segment.current, segment.end - 1));
         if let Some(validator) = self.source.validator() {
             request = request.header(header::IF_RANGE, validator);
@@ -397,7 +397,7 @@ impl Shared {
     }
 
     async fn fetch_all(&self) -> Result<()> {
-        let request = self.ctx.client.get(&self.source.url).header(header::ACCEPT_ENCODING, "identity");
+        let request = self.ctx.fetcher.get(&self.source.url);
         let Some(response) = self.send(request).await? else { return Ok(()) };
         let response = probe::check_status(response)?;
         let end = probe::content_length(response.headers()).unwrap_or(u64::MAX);

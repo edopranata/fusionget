@@ -43,15 +43,22 @@ CREATE TABLE settings (
 PRAGMA user_version = 1;
 ";
 
+const SCHEMA_V2: &str = "
+ALTER TABLE downloads ADD COLUMN referrer TEXT;
+ALTER TABLE downloads ADD COLUMN user_agent TEXT;
+ALTER TABLE downloads ADD COLUMN needs_cookies INTEGER NOT NULL DEFAULT 0;
+PRAGMA user_version = 2;
+";
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
         let mut conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version == 0 {
+        for schema in [SCHEMA_V1, SCHEMA_V2].iter().skip(version as usize) {
             let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V1)?;
+            tx.execute_batch(schema)?;
             tx.commit()?;
         }
         // Unduhan yang terputus karena aplikasi tertutup kembali ke antrean.
@@ -61,9 +68,12 @@ impl Db {
 
     pub fn insert(&mut self, d: &mut Download) -> Result<()> {
         self.conn.execute(
-            "INSERT INTO downloads (url, file_name, dir, status, connections, created_at, named)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![d.url, d.file_name, d.dir.to_string_lossy(), d.status.as_str(), d.connections, d.created_at, d.named],
+            "INSERT INTO downloads (url, file_name, dir, status, connections, created_at, named, referrer, user_agent, needs_cookies)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                d.url, d.file_name, d.dir.to_string_lossy(), d.status.as_str(), d.connections,
+                d.created_at, d.named, d.referrer, d.user_agent, d.needs_cookies
+            ],
         )?;
         d.id = self.conn.last_insert_rowid();
         Ok(())
@@ -73,10 +83,12 @@ impl Db {
         let tx = self.conn.transaction()?;
         tx.execute(
             "UPDATE downloads SET file_name=?2, total=?3, downloaded=?4, status=?5, error=?6,
-             resumable=?7, prepared=?8, etag=?9, last_modified=?10, completed_at=?11, named=?12 WHERE id=?1",
+             resumable=?7, prepared=?8, etag=?9, last_modified=?10, completed_at=?11, named=?12,
+             referrer=?13, user_agent=?14, needs_cookies=?15 WHERE id=?1",
             params![
                 d.id, d.file_name, d.total, d.downloaded, d.status.as_str(), d.error,
-                d.resumable, d.prepared, d.etag, d.last_modified, d.completed_at, d.named
+                d.resumable, d.prepared, d.etag, d.last_modified, d.completed_at, d.named,
+                d.referrer, d.user_agent, d.needs_cookies
             ],
         )?;
         write_segments(&tx, d.id, &d.segments)?;
@@ -110,6 +122,18 @@ impl Db {
         let id = self
             .conn
             .query_row("SELECT id FROM downloads WHERE status='queued' ORDER BY id LIMIT 1", [], |r| r.get(0))
+            .optional()?;
+        id.map_or(Ok(None), |id| self.get(id))
+    }
+
+    pub fn unfinished_by_url(&self, url: &str) -> Result<Option<Download>> {
+        let id = self
+            .conn
+            .query_row(
+                "SELECT id FROM downloads WHERE url=?1 AND status<>'completed' ORDER BY id DESC LIMIT 1",
+                [url],
+                |r| r.get(0),
+            )
             .optional()?;
         id.map_or(Ok(None), |id| self.get(id))
     }
@@ -178,6 +202,9 @@ fn read_download(r: &Row) -> rusqlite::Result<Download> {
         resumable: r.get("resumable")?,
         prepared: r.get("prepared")?,
         named: r.get("named")?,
+        referrer: r.get("referrer")?,
+        user_agent: r.get("user_agent")?,
+        needs_cookies: r.get("needs_cookies")?,
         connections: r.get("connections")?,
         etag: r.get("etag")?,
         last_modified: r.get("last_modified")?,

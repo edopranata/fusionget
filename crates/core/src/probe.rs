@@ -1,8 +1,21 @@
 use crate::error::{Error, Result};
 use crate::filename;
 use reqwest::header::{self, HeaderMap};
-use reqwest::{Client, Response, StatusCode};
+use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use std::time::Duration;
+
+/// Klien HTTP beserta header sesi browser (cookie, referer, user agent).
+#[derive(Clone)]
+pub(crate) struct Fetcher {
+    pub client: Client,
+    pub headers: HeaderMap,
+}
+
+impl Fetcher {
+    pub fn get(&self, url: &str) -> RequestBuilder {
+        self.client.get(url).headers(self.headers.clone()).header(header::ACCEPT_ENCODING, "identity")
+    }
+}
 
 pub(crate) struct Probe {
     pub total: Option<u64>,
@@ -10,13 +23,14 @@ pub(crate) struct Probe {
     pub etag: Option<String>,
     pub last_modified: Option<String>,
     pub file_name: String,
+    pub is_html: bool,
 }
 
 /// Memakai `GET Range: bytes=0-0`, bukan HEAD: banyak server menolak HEAD atau
 /// mengiklankan Accept-Ranges yang tidak benar-benar berfungsi.
-pub(crate) async fn probe(client: &Client, url: &str) -> Result<Probe> {
+pub(crate) async fn probe(fetcher: &Fetcher, url: &str) -> Result<Probe> {
     let request = |ranged: bool| {
-        let request = client.get(url).header(header::ACCEPT_ENCODING, "identity");
+        let request = fetcher.get(url);
         if ranged { request.header(header::RANGE, "bytes=0-0") } else { request }
     };
     let mut response = request(true).send().await?;
@@ -45,7 +59,13 @@ pub(crate) async fn probe(client: &Client, url: &str) -> Result<Probe> {
         etag: text(headers, header::ETAG),
         last_modified: text(headers, header::LAST_MODIFIED),
         file_name,
+        is_html: text(headers, header::CONTENT_TYPE).is_some_and(|value| is_html(&value)),
     })
+}
+
+pub(crate) fn is_html(mime: &str) -> bool {
+    let mime = mime.split(';').next().unwrap_or_default().trim();
+    mime.eq_ignore_ascii_case("text/html") || mime.eq_ignore_ascii_case("application/xhtml+xml")
 }
 
 pub(crate) fn check_status(response: Response) -> Result<Response> {

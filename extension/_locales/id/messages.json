@@ -1,0 +1,35 @@
+{
+  "name": {
+    "message": "FusionGet Integration"
+  },
+  "description": {
+    "message": "Mengirim unduhan browser ke aplikasi desktop FusionGet."
+  },
+  "menuLink": {
+    "message": "Unduh tautan dengan FusionGet"
+  },
+  "menuMedia": {
+    "message": "Unduh media dengan FusionGet"
+  },
+  "enabled": {
+    "message": "Ambil alih unduhan"
+  },
+  "minSize": {
+    "message": "Hanya file di atas (MB)"
+  },
+  "site": {
+    "message": "Di $1"
+  },
+  "connected": {
+    "message": "Terhubung ke FusionGet $1"
+  },
+  "closed": {
+    "message": "FusionGet sedang tertutup dan akan terbuka saat Anda mengunduh."
+  },
+  "missing": {
+    "message": "Belum terhubung. Pasang FusionGet lalu buka sekali."
+  },
+  "lastError": {
+    "message": "Unduhan terakhir tetap di browser: $1"
+  }
+}

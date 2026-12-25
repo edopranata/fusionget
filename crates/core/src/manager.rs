@@ -2,8 +2,10 @@ use crate::db::Db;
 use crate::error::{Error, Result};
 use crate::filename;
 use crate::limiter::Limiter;
-use crate::model::{Download, Event, NewDownload, Progress, Segment, Settings, Status};
+use crate::model::{BrowserDownload, Download, Event, NewDownload, Progress, Segment, Settings, Status};
+use crate::probe::{self, Fetcher};
 use crate::transfer::{self, Context, Outcome, Reporter};
+use reqwest::header::{self, HeaderMap, HeaderValue};
 use reqwest::{Client, Url};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -11,6 +13,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
+
+/// Browser menahan unduhannya selama pemeriksaan ini.
+const BROWSER_PROBE_TIMEOUT: Duration = Duration::from_secs(8);
 
 /// Mengelola antrean, siklus hidup, dan penyimpanan unduhan.
 /// Metodenya harus dipanggil dari dalam runtime Tokio.
@@ -31,6 +36,8 @@ struct Inner {
 struct Running {
     jobs: HashMap<i64, Job>,
     settings: Settings,
+    /// Cookie per unduhan. Tidak pernah ditulis ke disk.
+    cookies: HashMap<i64, String>,
     closing: bool,
 }
 
@@ -63,7 +70,12 @@ impl Manager {
                 limiter: Arc::new(Limiter::new(settings.speed_limit)),
                 events: broadcast::channel(1024).0,
                 db: Mutex::new(db),
-                running: Mutex::new(Running { jobs: HashMap::new(), settings, closing: false }),
+                running: Mutex::new(Running {
+                    jobs: HashMap::new(),
+                    settings,
+                    cookies: HashMap::new(),
+                    closing: false,
+                }),
             }),
         })
     }
@@ -105,6 +117,57 @@ impl Manager {
     }
 
     pub fn add(&self, new: NewDownload) -> Result<Download> {
+        let download = self.build(new)?;
+        self.insert(download, None)
+    }
+
+    /// Mengambil alih unduhan dari browser. Server diperiksa lebih dulu, sehingga
+    /// bila gagal browser masih bisa mengunduhnya sendiri.
+    pub async fn add_from_browser(&self, request: BrowserDownload) -> Result<Download> {
+        let mut download = self.build(NewDownload {
+            url: request.url,
+            dir: None,
+            file_name: request.file_name,
+            connections: None,
+            paused: false,
+        })?;
+        let cookies = request.cookies.filter(|cookies| !cookies.is_empty());
+        download.referrer = request.referrer.filter(|referrer| !referrer.is_empty());
+        download.user_agent = request.user_agent;
+        download.needs_cookies = cookies.is_some();
+
+        let fetcher = self.fetcher(&download, cookies.as_deref())?;
+        let found = tokio::time::timeout(BROWSER_PROBE_TIMEOUT, probe::probe(&fetcher, &download.url))
+            .await
+            .map_err(|_| Error::Timeout)??;
+        let other_size = matches!((request.size, found.total), (Some(a), Some(b)) if a != b);
+        // Biasanya halaman login atau galat, bukan file yang diminta.
+        let unexpected_page = found.is_html && !request.mime.as_deref().is_some_and(probe::is_html);
+        if other_size || unexpected_page {
+            return Err(Error::BrowserMismatch);
+        }
+
+        let existing = self.db().unfinished_by_url(&download.url)?;
+        let Some(existing) = existing else {
+            return self.insert(download, cookies);
+        };
+        // Klik ulang di browser memperbarui sesi login unduhan yang sama.
+        if matches!(existing.status, Status::Paused | Status::Failed) {
+            self.edit(existing.id, |d| {
+                d.referrer = download.referrer;
+                d.user_agent = download.user_agent;
+                d.needs_cookies = download.needs_cookies;
+                Ok(())
+            })?;
+            if let Some(cookies) = cookies {
+                self.running().cookies.insert(existing.id, cookies);
+            }
+            self.resume(existing.id).await?;
+        }
+        self.get(existing.id)
+    }
+
+    fn build(&self, new: NewDownload) -> Result<Download> {
         let url = Url::parse(new.url.trim()).map_err(|_| Error::InvalidUrl)?;
         if !matches!(url.scheme(), "http" | "https") || !url.has_host() {
             return Err(Error::InvalidUrl);
@@ -116,7 +179,7 @@ impl Manager {
         check_connections(connections)?;
         let custom_name = new.file_name.filter(|name| !name.trim().is_empty());
 
-        let mut download = Download {
+        Ok(Download {
             id: 0,
             named: custom_name.is_some(),
             file_name: custom_name.map_or_else(|| filename::from_url(&url), |name| filename::sanitize(&name)),
@@ -134,11 +197,40 @@ impl Manager {
             etag: None,
             last_modified: None,
             prepared: false,
-        };
-        self.db().insert(&mut download)?;
+            referrer: None,
+            user_agent: None,
+            needs_cookies: false,
+        })
+    }
+
+    fn insert(&self, mut download: Download, cookies: Option<String>) -> Result<Download> {
+        {
+            // Kunci `running` menahan antrean sampai cookie-nya tersedia.
+            let mut running = self.running();
+            self.db().insert(&mut download)?;
+            if let Some(cookies) = cookies {
+                running.cookies.insert(download.id, cookies);
+            }
+        }
         self.emit(Event::Updated(download.clone()));
         self.pump()?;
         Ok(download)
+    }
+
+    fn fetcher(&self, d: &Download, cookies: Option<&str>) -> Result<Fetcher> {
+        let mut headers = HeaderMap::new();
+        for (name, value) in [
+            (header::REFERER, d.referrer.as_deref()),
+            (header::USER_AGENT, d.user_agent.as_deref()),
+            (header::COOKIE, cookies),
+        ] {
+            let Some(value) = value else { continue };
+            let mut value = HeaderValue::from_bytes(value.as_bytes())
+                .map_err(|_| Error::InvalidInput("Header dari browser tidak valid".into()))?;
+            value.set_sensitive(name == header::COOKIE);
+            headers.insert(name, value);
+        }
+        Ok(Fetcher { client: self.inner.client.clone(), headers })
     }
 
     pub async fn pause(&self, id: i64) -> Result<()> {
@@ -184,10 +276,11 @@ impl Manager {
     pub async fn remove(&self, id: i64, delete_file: bool) -> Result<()> {
         self.halt(id).await;
         {
-            let running = self.running();
+            let mut running = self.running();
             if running.jobs.contains_key(&id) {
                 return Err(Error::Busy);
             }
+            running.cookies.remove(&id);
             let mut db = self.db();
             let d = db.get(id)?.ok_or(Error::NotFound)?;
             if d.status == Status::Completed {
@@ -281,13 +374,26 @@ impl Manager {
     fn pump(&self) -> Result<()> {
         let mut running = self.running();
         while !running.closing && running.jobs.len() < running.settings.max_active as usize {
-            let mut download = {
+            let cookies = &running.cookies;
+            let (mut download, fetcher) = {
                 let mut db = self.db();
                 let Some(mut download) = db.next_queued()? else { break };
                 download.status = Status::Downloading;
                 download.error = None;
+                let fetcher = match cookies.get(&download.id) {
+                    None if download.needs_cookies => Err(Error::SessionLost),
+                    cookies => self.fetcher(&download, cookies.map(String::as_str)),
+                };
+                if let Err(error) = &fetcher {
+                    download.status = Status::Failed;
+                    download.error = Some(error.to_string());
+                }
                 db.save(&download)?;
-                download
+                (download, fetcher)
+            };
+            let Ok(fetcher) = fetcher else {
+                self.emit(Event::Updated(download));
+                continue;
             };
             let job = Job { cancel: CancellationToken::new(), finished: CancellationToken::new() };
             running.jobs.insert(download.id, job.clone());
@@ -295,7 +401,7 @@ impl Manager {
 
             let manager = self.clone();
             let ctx = Arc::new(Context {
-                client: self.inner.client.clone(),
+                fetcher,
                 limiter: self.inner.limiter.clone(),
                 cancel: job.cancel.clone(),
             });

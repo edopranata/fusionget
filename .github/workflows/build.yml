@@ -5,6 +5,12 @@ on:
     paths-ignore: ['website/**', '**.md']
   pull_request:
   workflow_dispatch:
+    inputs:
+      os:
+        description: OS yang dibangun
+        type: choice
+        default: all
+        options: [all, ubuntu-22.04, windows-latest, macos-latest]
 permissions:
   contents: read
 jobs:
@@ -12,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.os && inputs.os != 'all' && format('["{0}"]', inputs.os) || '["ubuntu-22.04", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -31,9 +37,14 @@ jobs:
           key: cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-${{ matrix.os }}-
       - run: npm ci
-      - run: cargo test -p fusionget-core
+      - run: npm test
       - run: npm run tauri build
       - uses: actions/upload-artifact@v7
         with:
           name: fusionget-${{ matrix.os }}
           path: target/release/bundle/*/FusionGet*
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: fusionget-extension
+          path: extension

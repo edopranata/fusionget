@@ -11,4 +11,4 @@ mod transfer;
 
 pub use error::{Error, Result};
 pub use manager::Manager;
-pub use model::{Download, Event, NewDownload, Progress, Segment, Settings, Status};
+pub use model::{BrowserDownload, Download, Event, NewDownload, Progress, Segment, Settings, Status};

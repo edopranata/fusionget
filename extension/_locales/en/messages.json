@@ -1,0 +1,35 @@
+{
+  "name": {
+    "message": "FusionGet Integration"
+  },
+  "description": {
+    "message": "Sends browser downloads to the FusionGet desktop app."
+  },
+  "menuLink": {
+    "message": "Download link with FusionGet"
+  },
+  "menuMedia": {
+    "message": "Download media with FusionGet"
+  },
+  "enabled": {
+    "message": "Take over downloads"
+  },
+  "minSize": {
+    "message": "Only files larger than (MB)"
+  },
+  "site": {
+    "message": "On $1"
+  },
+  "connected": {
+    "message": "Connected to FusionGet $1"
+  },
+  "closed": {
+    "message": "FusionGet is closed. It opens with your next download."
+  },
+  "missing": {
+    "message": "Not connected. Install FusionGet and open it once."
+  },
+  "lastError": {
+    "message": "Last download stayed in the browser: $1"
+  }
+}

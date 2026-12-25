@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.fusionget.desktop",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm run host && npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run host && npm run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -21,6 +21,7 @@
     "active": true,
     "targets": "all",
     "category": "Utility",
+    "externalBin": ["binaries/fusionget-host"],
     "license": "GPL-3.0-or-later",
     "homepage": "https://edopranata.github.io/fusionget/",
     "shortDescription": "Fusion Download Manager",

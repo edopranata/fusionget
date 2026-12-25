@@ -19,6 +19,12 @@ pub enum Error {
     },
     #[error("File di server sudah berubah. Mulai ulang dari awal untuk mengunduh versi baru.")]
     RemoteChanged,
+    #[error("Sesi login tidak disimpan setelah aplikasi ditutup. Klik unduhan ini lagi di browser untuk melanjutkan.")]
+    SessionLost,
+    #[error("Server memberi isi yang berbeda dari yang diterima browser")]
+    BrowserMismatch,
+    #[error("Server terlalu lama menjawab")]
+    Timeout,
     #[error("Koneksi terputus sebelum file lengkap")]
     Incomplete,
     #[error("Gangguan jaringan: {}", root_cause(.0))]

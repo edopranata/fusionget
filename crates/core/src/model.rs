@@ -73,6 +73,13 @@ pub struct Download {
     /// Nama sudah ditentukan; jangan diganti dengan nama dari server.
     #[serde(skip)]
     pub(crate) named: bool,
+    #[serde(skip)]
+    pub(crate) referrer: Option<String>,
+    #[serde(skip)]
+    pub(crate) user_agent: Option<String>,
+    /// Butuh cookie, yang sengaja hanya disimpan di memori.
+    #[serde(skip)]
+    pub(crate) needs_cookies: bool,
 }
 
 impl Download {
@@ -108,6 +115,18 @@ pub struct NewDownload {
     pub paused: bool,
 }
 
+/// Unduhan yang diserahkan browser beserta sesinya.
+pub struct BrowserDownload {
+    pub url: String,
+    pub file_name: Option<String>,
+    pub referrer: Option<String>,
+    pub user_agent: Option<String>,
+    pub cookies: Option<String>,
+    /// Ukuran dan jenis yang dilihat browser, untuk memastikan server memberi file yang sama.
+    pub size: Option<u64>,
+    pub mime: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -130,6 +149,7 @@ pub struct Progress {
 }
 
 #[derive(Debug, Clone)]
+#[allow(clippy::large_enum_variant)]
 pub enum Event {
     Updated(Download),
     Removed(i64),

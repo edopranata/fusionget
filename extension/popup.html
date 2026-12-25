@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FusionGet</title>
+<style>
+  :root { color-scheme: light dark; font: 14px/1.4 system-ui, sans-serif; }
+  body { width: 290px; margin: 0; padding: 16px; display: grid; gap: 14px; }
+  h1 { font-size: 16px; margin: 0; }
+  p { margin: 0; overflow-wrap: anywhere; }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  input { accent-color: light-dark(#0b6e6e, #45c4bd); }
+  input[type="number"] { width: 72px; font: inherit; padding: 4px 6px; }
+  #status { color: light-dark(#0b6e6e, #45c4bd); }
+  .bad, #status.bad { color: light-dark(#b3261e, #ff8a80); }
+</style>
+<h1>FusionGet</h1>
+<p id="status" role="status"></p>
+<label><span data-text="enabled"></span><input id="enabled" type="checkbox"></label>
+<label id="site"><span></span><input id="include" type="checkbox"></label>
+<label><span data-text="minSize"></span><input id="minSizeMb" type="number" min="0" max="100000"></label>
+<p id="error" class="bad"></p>
+<script type="module" src="popup.js"></script>

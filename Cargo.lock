@@ -1031,7 +1031,9 @@ dependencies = [
 name = "fusionget"
 version = "0.1.0"
 dependencies = [
+ "dirs",
  "fusionget-core",
+ "fusionget-ipc",
  "serde",
  "serde_json",
  "tauri",
@@ -1040,6 +1042,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tokio",
+ "winreg",
 ]
 
 [[package]]
@@ -1054,6 +1057,24 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "fusionget-host"
+version = "0.1.0"
+dependencies = [
+ "fusionget-ipc",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "fusionget-ipc"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

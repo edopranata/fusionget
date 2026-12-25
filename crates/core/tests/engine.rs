@@ -1,6 +1,6 @@
 //! Menguji engine terhadap server HTTP lokal yang bisa dibuat "nakal".
 
-use fusionget_core::{Download, Event, Manager, NewDownload, Settings, Status};
+use fusionget_core::{BrowserDownload, Download, Event, Manager, NewDownload, Settings, Status};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -26,6 +26,8 @@ struct Server {
     /// Awal setiap rentang yang diminta klien.
     requested: Mutex<Vec<u64>>,
     gone: AtomicBool,
+    /// Tanpa cookie ini server menjawab halaman login.
+    cookie: Option<&'static str>,
 }
 
 fn content(size: usize, version: u64) -> Vec<u8> {
@@ -69,6 +71,10 @@ impl Server {
         };
         if self.gone.load(SeqCst) {
             return socket.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").await;
+        }
+        if self.cookie.is_some_and(|c| find("cookie").as_deref() != Some(c)) {
+            let login = "HTTP/1.1 200 OK\r\ncontent-type: text/html\r\ncontent-length: 5\r\nconnection: close\r\n\r\nlogin";
+            return socket.write_all(login.as_bytes()).await;
         }
         let open = self.open.fetch_add(1, SeqCst) + 1;
         let result = if self.max_connections.is_some_and(|max| open > max) {
@@ -302,4 +308,60 @@ async fn reports_missing_file_and_cleans_up() {
     let d = wait(&manager, id, |d| d.status == Status::Failed).await;
     assert!(d.error.unwrap().contains("404"));
     assert!(manager.add(request("file:///etc/passwd")).is_err());
+}
+
+fn from_browser(url: &str, cookies: Option<&str>, size: usize) -> BrowserDownload {
+    BrowserDownload {
+        url: url.into(),
+        file_name: Some("laporan.bin".into()),
+        referrer: Some("https://example.com/".into()),
+        user_agent: Some("Browser/1.0".into()),
+        cookies: cookies.map(Into::into),
+        size: Some(size as u64),
+        mime: Some("application/octet-stream".into()),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn takes_over_authenticated_download_without_storing_cookies() {
+    let dir = tempfile::tempdir().unwrap();
+    let (server, url) =
+        Server { size: 16 * MB, delay_ms: 30.into(), cookie: Some("sesi=rahasia123"), ..Default::default() }.start().await;
+    let manager = open(&dir);
+    let cookie = Some("sesi=rahasia123");
+    let id = manager.add_from_browser(from_browser(&url, cookie, server.size)).await.unwrap().id;
+    wait_bytes(&manager, 2 * MB).await;
+    manager.shutdown().await;
+    drop(manager);
+    for entry in std::fs::read_dir(dir.path()).unwrap().flatten().filter(|e| e.path().is_file()) {
+        let data = std::fs::read(entry.path()).unwrap();
+        assert!(!data.windows(10).any(|w| w == b"rahasia123"), "cookie tersimpan di {:?}", entry.path());
+    }
+
+    let manager = open(&dir);
+    manager.start().unwrap();
+    let lost = wait(&manager, id, |d| d.status == Status::Failed).await;
+    assert!(lost.error.unwrap().contains("Sesi login"));
+
+    // Klik ulang di browser melanjutkan unduhan yang sama, bukan membuat yang baru.
+    server.delay_ms.store(0, SeqCst);
+    let again = manager.add_from_browser(from_browser(&url, cookie, server.size)).await.unwrap();
+    assert_eq!(again.id, id);
+    assert!(again.downloaded >= 2 * MB as u64);
+    let d = wait_status(&manager, id, Status::Completed).await;
+    assert_eq!(d.file_name, "laporan.bin");
+    assert_content(&d, server.size, 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn leaves_download_to_browser_when_server_disagrees() {
+    let dir = tempfile::tempdir().unwrap();
+    let (server, url) = Server { size: MB, cookie: Some("a=b"), ..Default::default() }.start().await;
+    let manager = open(&dir);
+    for (cookies, size) in [(None, 5), (Some("a=b"), MB + 1), (Some("a=b\r\nx: y"), MB)] {
+        assert!(manager.add_from_browser(from_browser(&url, cookies, size)).await.is_err());
+    }
+    server.gone.store(true, SeqCst);
+    assert!(manager.add_from_browser(from_browser(&url, Some("a=b"), MB)).await.is_err());
+    assert!(manager.list().unwrap().is_empty());
 }

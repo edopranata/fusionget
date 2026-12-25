@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod browser;
 mod commands;
+mod ipc;
 mod tray;
 
 use fusionget_core::{Event, Manager};
@@ -30,10 +32,26 @@ fn main() {
         .setup(|app| {
             let data_dir = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
+            #[cfg(unix)]
+            {
+                // Berisi riwayat unduhan dan socket untuk browser: hanya untuk pemiliknya.
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&data_dir, std::fs::Permissions::from_mode(0o700))?;
+            }
             let default_dir = app.path().download_dir().or_else(|_| app.path().home_dir())?;
             let manager = Manager::open(&data_dir.join("fusionget.db"), default_dir)?;
             app.manage(manager.clone());
             tray::create(app.handle())?;
+            // Aplikasi tetap berguna walau integrasi browser gagal.
+            if let Err(e) = browser::register(&data_dir) {
+                eprintln!("gagal mendaftarkan integrasi browser: {e}");
+            }
+            let server = manager.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = ipc::serve(server).await {
+                    eprintln!("integrasi browser berhenti: {e}");
+                }
+            });
 
             let handle = app.handle().clone();
             let mut events = manager.subscribe();

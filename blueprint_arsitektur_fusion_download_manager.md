@@ -56,8 +56,10 @@ Berfungsi sebagai "mata" untuk mendeteksi aliran media langsung dari trafik brow
   * Menyuntikkan tombol melayang (*floating button*) di dekat elemen `<video>` HTML5.
 * **Komunikasi ke Desktop:**
   * Memakai `chrome.downloads` untuk mengambil alih unduhan biasa dari browser (fitur inti, bukan hanya video).
-  * Listener header memakai opsi `extraHeaders` agar `Referer` dan `Cookie` terbaca.
-  * Mengirim payload JSON ke Native Host menggunakan `chrome.runtime.connectNative("com.fusionget.host")`.
+  * `Referer` diambil dari data unduhan dan cookie dari `chrome.cookies`, jadi listener header belum diperlukan.
+  * Unduhan browser baru dibatalkan setelah aplikasi memastikan server memberi file yang sama. Bila gagal, browser melanjutkan sendiri.
+  * Hasil POST, file kecil, mode penyamaran, dan situs yang dikecualikan tetap ditangani browser.
+  * Mengirim payload JSON ke Native Host menggunakan `chrome.runtime.sendNativeMessage("com.fusionget.host", …)`.
 
 ### B. Jembatan Komunikasi (`native-host/`)
 Ekstensi browser berjalan di dalam *sandbox* sehingga membutuhkan perantara binary ringan (`fusionget-host`):
@@ -71,7 +73,7 @@ Ekstensi browser berjalan di dalam *sandbox* sehingga membutuhkan perantara bina
   * `allowed_origins` dibatasi ke ID ekstensi FusionGet.
 * **IPC ke Aplikasi Utama:**
   * `fusionget-host` meneruskan pesan ke aplikasi utama Tauri melalui **Named Pipe (Windows)** atau **Unix Domain Socket (macOS/Linux)**.
-  * Socket/pipe hanya boleh diakses pengguna yang sama. Cookie tidak disimpan sebagai teks biasa.
+  * Socket/pipe hanya boleh diakses pengguna yang sama. Cookie hanya disimpan di memori; setelah aplikasi dibuka ulang, klik lagi di browser memperbarui sesinya.
   * Jika aplikasi utama sedang tertutup, `fusionget-host` akan otomatis membangunkan (*spawn*) aplikasi FusionGet.
 
 ### C. Core Engine (`crates/core/` — Rust + Tokio)
@@ -126,8 +128,9 @@ fusion-dm/
 ├── src-tauri/                  # Jendela, tray, dan command
 ├── src/                        # Vue 3 + TypeScript
 ├── .github/workflows/build.yml # Tes dan installer untuk 3 OS
-├── native-host/                # Tahap 3
-└── extension/                  # Tahap 3
+├── crates/ipc/                 # Protokol host <-> aplikasi
+├── native-host/                # Binary fusionget-host
+└── extension/                  # Ekstensi Manifest V3
 ```
 
 ---
@@ -143,8 +146,8 @@ Tauri tetap di versi 2 selama versi 3 masih alpha.
 
 1. **Tahap 1 — Engine (selesai):** multi-segmen, jeda/lanjut, antrean, batas kecepatan, SQLite.
 2. **Tahap 2 — UI desktop (selesai):** daftar unduhan, progres per segmen, pengaturan, system tray.
-3. **Tahap 3 — Ekstensi browser dan native host:** pengambilalihan unduhan, cookie, dan header.
-4. **Tahap 4 — HLS/DASH dan FFmpeg.**
+3. **Tahap 3 — Ekstensi browser dan native host (selesai):** pengambilalihan unduhan, menu klik kanan, cookie, dan referer.
+4. **Tahap 4 — Deteksi video, HLS/DASH, dan FFmpeg.**
 5. **Tahap 5 — Rilis:** tanda tangan kode (Apple Developer, sertifikat Windows) dan pembaruan otomatis.
 
 **Di luar cakupan:** extractor YouTube. Proteksinya sering berubah, pengunduhan umumnya melanggar ketentuan layanan,
