@@ -65,5 +65,7 @@ export const api = {
   settings: () => invoke<Settings>("get_settings"),
   updateSettings: (settings: Settings) => invoke<void>("update_settings", { settings }),
   open: (id: number) => invoke<void>("open_file", { id }),
+  checkUpdate: () => invoke<{ version: string } | null>("check_update"),
+  installUpdate: () => invoke<void>("install_update"),
   reveal: (id: number) => invoke<void>("reveal_file", { id }),
 };

@@ -1,0 +1,50 @@
+name: release
+
+# Tag v<versi> membangun semua paket, lalu menerbitkan rilis hanya jika semuanya berhasil.
+# Langkahnya ada di docs/RELEASING.md.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/release.mjs check "$GITHUB_REF_NAME"
+
+  packages:
+    needs: check
+    uses: ./.github/workflows/build.yml
+    with:
+      release: true
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+
+  publish:
+    needs: packages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          pattern: fusionget-*
+      - name: Kumpulkan paket
+        run: |
+          for dir in packages/fusionget-*; do mv "$dir" "packages/${dir#packages/fusionget-}"; done
+          node scripts/release.mjs collect "$GITHUB_REF_NAME" packages out
+          version="${GITHUB_REF_NAME#v}"
+          git archive --format=zip --prefix="fusionget-extension-$version/" -o "out/fusionget-extension-$version.zip" HEAD:extension
+          # Kode sumber FFmpeg disertakan sesuai LGPL.
+          node scripts/build-ffmpeg.mjs --source out
+          (cd out && sha256sum -- * > SHA256SUMS.txt)
+          node scripts/release.mjs notes "$GITHUB_REF_NAME" > notes.md
+      - run: gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "FusionGet ${GITHUB_REF_NAME#v}" --notes-file notes.md

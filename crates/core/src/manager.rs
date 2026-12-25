@@ -88,8 +88,9 @@ impl Manager {
         self.inner.events.subscribe()
     }
 
-    /// Menjalankan antrean yang tersisa dari sesi sebelumnya.
+    /// Menjalankan antrean yang tersisa dari sesi sebelumnya atau setelah `shutdown`.
     pub fn start(&self) -> Result<()> {
+        self.running().closing = false;
         self.pump()
     }
 

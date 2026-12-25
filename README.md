@@ -4,7 +4,16 @@ A fast, open-source download manager for the desktop, built with Rust, Tauri 2 a
 
 [Website](https://edopranata.github.io/fusionget/) · [Architecture (Indonesian)](blueprint_arsitektur_fusion_download_manager.md)
 
-> **Status: early development (0.1).** Tested on macOS. There is no signed release yet. The interface is in Indonesian.
+> **Early version (0.1).** Tested by hand on macOS only; the Windows and Linux packages pass the automated tests. The interface is in Indonesian.
+
+## Install
+
+Download the package for your system from the [latest release](https://github.com/edopranata/fusionget/releases/latest). FusionGet updates itself after that.
+
+The packages have no Apple or Microsoft certificate yet, so the system warns you the first time:
+
+- **macOS:** open FusionGet once, then choose *Open Anyway* in System Settings › Privacy & Security.
+- **Windows:** choose *More info › Run anyway* in the SmartScreen window.
 
 ## Features
 
@@ -34,7 +43,7 @@ npm run tauri build    # installer for the current OS
 The extension is not in the Chrome Web Store yet.
 
 1. Open FusionGet once. It registers itself with the browsers installed for your user account.
-2. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the `extension` folder.
+2. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the unzipped `fusionget-extension` folder from the release (or `extension` in this repository).
 
 FusionGet checks that the server will serve the file before the browser's own download is cancelled. If that check fails, the browser carries on. Small files (under 1 MB by default) and form results stay in the browser.
 

@@ -4,6 +4,7 @@ mod browser;
 mod commands;
 mod ipc;
 mod tray;
+mod update;
 
 use fusionget_core::{Event, Manager};
 use std::time::Duration;
@@ -15,6 +16,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_window(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::list_downloads,
             commands::add_download,
@@ -28,6 +30,8 @@ fn main() {
             commands::update_settings,
             commands::open_file,
             commands::reveal_file,
+            update::check_update,
+            update::install_update,
         ])
         .setup(|app| {
             let data_dir = app.path().app_local_data_dir()?;

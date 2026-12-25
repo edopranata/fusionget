@@ -5,6 +5,7 @@ import AddDialog from "./components/AddDialog.vue";
 import DownloadRow from "./components/DownloadRow.vue";
 import RemoveDialog from "./components/RemoveDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
+import UpdateBanner from "./components/UpdateBanner.vue";
 import { bytes, statusLabel } from "./format";
 import { attempt, connect, message, sorted, totalSpeed } from "./store";
 
@@ -48,6 +49,7 @@ onMounted(() =>
       <button @click="attempt(api.resumeAll)">Lanjutkan semua</button>
       <span class="speed">{{ bytes(totalSpeed) }}/dtk</span>
     </header>
+    <UpdateBanner />
     <p v-if="message" class="error banner" role="alert">
       {{ message }} <button @click="message = ''">Tutup</button>
     </p>

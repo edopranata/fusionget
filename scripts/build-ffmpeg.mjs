@@ -19,6 +19,21 @@ const OPTIONS = [
   "--enable-bsf=aac_adtstoasc,extract_extradata,h264_mp4toannexb,hevc_mp4toannexb,vp9_superframe",
 ];
 
+async function download() {
+  const response = await fetch(`https://ffmpeg.org/releases/ffmpeg-${VERSION}.tar.xz`);
+  if (!response.ok) throw new Error(`Unduhan FFmpeg gagal: HTTP ${response.status}`);
+  const archive = Buffer.from(await response.arrayBuffer());
+  const digest = createHash("sha256").update(archive).digest("hex");
+  if (digest !== SHA256) throw new Error(`Checksum FFmpeg tidak cocok: ${digest}`);
+  return archive;
+}
+
+// `--source <folder>` hanya menyimpan kode sumbernya, untuk disertakan dalam rilis.
+if (process.argv[2] === "--source") {
+  writeFileSync(`${process.argv[3]}/ffmpeg-${VERSION}.tar.xz`, await download());
+  process.exit(0);
+}
+
 const triple =
   process.env.TAURI_ENV_TARGET_TRIPLE ??
   execFileSync("rustc", ["-vV"], { encoding: "utf8" }).match(/^host: (.+)$/m)[1];
@@ -30,21 +45,23 @@ if (existsSync(output)) process.exit(0);
 const dir = `target/ffmpeg/${triple}`;
 rmSync(dir, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });
-const response = await fetch(`https://ffmpeg.org/releases/ffmpeg-${VERSION}.tar.xz`);
-if (!response.ok) throw new Error(`Unduhan FFmpeg gagal: HTTP ${response.status}`);
-const archive = Buffer.from(await response.arrayBuffer());
-const digest = createHash("sha256").update(archive).digest("hex");
-if (digest !== SHA256) throw new Error(`Checksum FFmpeg tidak cocok: ${digest}`);
-writeFileSync(`${dir}/source.tar.xz`, archive);
+writeFileSync(`${dir}/source.tar.xz`, await download());
 
-const options = windows ? [...OPTIONS, "--extra-ldflags=-static"] : OPTIONS;
+const options = [...OPTIONS];
+const env = { ...process.env };
+if (windows) options.push("--extra-ldflags=-static");
+if (triple.endsWith("apple-darwin")) {
+  const arch = triple.startsWith("aarch64") ? "arm64" : "x86_64";
+  options.push(`--arch=${arch}`, `--cc='clang -arch ${arch}'`, "--enable-cross-compile", "--target-os=darwin");
+  env.MACOSX_DEPLOYMENT_TARGET = "12.0"; // sama dengan minimumSystemVersion
+}
 const script = [
   "set -e",
   "tar xJf source.tar.xz --strip-components 1",
   `./configure ${options.join(" ")}`,
   `make -j${availableParallelism()} ffmpeg${exe}`,
 ].join("\n");
-execFileSync("sh", ["-c", script], { cwd: dir, stdio: "inherit" });
+execFileSync("sh", ["-c", script], { cwd: dir, env, stdio: "inherit" });
 mkdirSync("src-tauri/binaries", { recursive: true });
 copyFileSync(`${dir}/ffmpeg${exe}`, output);
 chmodSync(output, 0o755);
