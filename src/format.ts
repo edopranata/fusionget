@@ -19,3 +19,6 @@ export function duration(seconds: number): string {
   const hours = Math.floor(minutes / 60);
   return hours < 24 ? t.value.hours(hours, minutes % 60) : t.value.overADay;
 }
+
+export const dateTime = (time: number) =>
+  new Date(time).toLocaleString(t.value.locale, { dateStyle: "medium", timeStyle: "short" });

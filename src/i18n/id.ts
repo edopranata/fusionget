@@ -16,6 +16,18 @@ export const id: Messages = {
   emptyAll: "Belum ada unduhan. Tambahkan URL untuk memulai.",
   emptyFilter: "Tidak ada unduhan di sini.",
 
+  view: "Tampilan",
+  views: { list: "Daftar", table: "Tabel", cards: "Kartu" },
+  columns: {
+    name: "Nama",
+    progress: "Status",
+    size: "Ukuran",
+    speed: "Kecepatan",
+    timeLeft: "Sisa waktu",
+    added: "Ditambahkan",
+    actions: "Tindakan",
+  },
+
   open: "Buka",
   showInFolder: "Lihat folder",
   pause: "Jeda",
@@ -23,7 +35,7 @@ export const id: Messages = {
   retry: "Coba lagi",
   startOver: "Mulai ulang",
   remove: "Hapus",
-  progress: (done, total, percent) => `${done} dari ${total} (${percent}%)`,
+  progress: (done, total) => `${done} dari ${total}`,
   speed: (size) => `${size}/dtk`,
   remaining: (time) => `sisa ${time}`,
   activeSegments: (n) => `${n} segmen aktif`,

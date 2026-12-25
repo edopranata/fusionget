@@ -5,6 +5,8 @@
 ### Features
 
 - The app is now in English and Indonesian. It follows your system's language; you can choose another one in Settings.
+- Downloads can be shown as a list, a sortable table or cards. The app remembers your choice.
+- New icons throughout the app.
 
 ### Fixes
 

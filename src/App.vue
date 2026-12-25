@@ -1,17 +1,30 @@
 <script setup lang="ts">
+import { CircleAlert, CircleCheck, CirclePause, Clock, Download as DownloadIcon, Inbox, Pause, Play, Plus, Settings2, X } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
 import { api, type Download, type Settings, type Status } from "./api";
 import AddDialog from "./components/AddDialog.vue";
+import DownloadCard from "./components/DownloadCard.vue";
 import DownloadRow from "./components/DownloadRow.vue";
+import DownloadTable from "./components/DownloadTable.vue";
 import RemoveDialog from "./components/RemoveDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import UpdateBanner from "./components/UpdateBanner.vue";
+import ViewSwitch from "./components/ViewSwitch.vue";
 import { bytes } from "./format";
 import { errorText, language, systemLanguage, t } from "./i18n";
 import { attempt, connect, failure, sorted, totalSpeed } from "./store";
+import { view } from "./view";
 
 type Filter = Status | "all";
 const filters: Filter[] = ["all", "downloading", "queued", "paused", "completed", "failed"];
+const icons = {
+  all: Inbox,
+  downloading: DownloadIcon,
+  queued: Clock,
+  paused: CirclePause,
+  completed: CircleCheck,
+  failed: CircleAlert,
+};
 const filter = ref<Filter>("all");
 const settings = ref<Settings>();
 const open = ref<"add" | "settings">();
@@ -44,27 +57,37 @@ onMounted(() =>
   <nav :aria-label="t.filterLabel">
     <h1>FusionGet</h1>
     <button v-for="f in filters" :key="f" :class="{ selected: filter === f }" :aria-pressed="filter === f" @click="filter = f">
+      <component :is="icons[f]" />
       <span>{{ f === "all" ? t.all : t.status[f] }}</span>
       <span class="count">{{ count(f) }}</span>
     </button>
-    <button class="bottom" :disabled="!settings" @click="open = 'settings'">{{ t.settings }}</button>
+    <button class="bottom" :disabled="!settings" @click="open = 'settings'"><Settings2 /> {{ t.settings }}</button>
   </nav>
 
   <main>
     <header>
-      <button class="primary" :disabled="!settings" @click="open = 'add'">{{ t.addDownload }}</button>
-      <button @click="attempt(api.pauseAll)">{{ t.pauseAll }}</button>
-      <button @click="attempt(api.resumeAll)">{{ t.resumeAll }}</button>
+      <button class="primary" :disabled="!settings" @click="open = 'add'"><Plus /> {{ t.addDownload }}</button>
+      <button :aria-label="t.pauseAll" :title="t.pauseAll" @click="attempt(api.pauseAll)"><Pause /> <span class="label">{{ t.pauseAll }}</span></button>
+      <button :aria-label="t.resumeAll" :title="t.resumeAll" @click="attempt(api.resumeAll)"><Play /> <span class="label">{{ t.resumeAll }}</span></button>
       <span class="speed">{{ t.speed(bytes(totalSpeed)) }}</span>
+      <ViewSwitch />
     </header>
     <UpdateBanner />
     <p v-if="failure" class="error banner" role="alert">
-      {{ errorText(failure) }} <button @click="failure = undefined">{{ t.dismiss }}</button>
+      {{ errorText(failure) }} <button class="icon" :aria-label="t.dismiss" :title="t.dismiss" @click="failure = undefined"><X /></button>
     </p>
-    <ul v-if="visible.length">
-      <DownloadRow v-for="d in visible" :key="d.id" :download="d" @remove="removing = d" />
+    <DownloadTable v-if="visible.length && view === 'table'" :downloads="visible" @remove="removing = $event" />
+    <ul v-else-if="visible.length" :class="view">
+      <component
+        :is="view === 'cards' ? DownloadCard : DownloadRow"
+        v-for="d in visible"
+        :key="d.id"
+        :download="d"
+        @remove="removing = d"
+      />
     </ul>
     <div v-else-if="!loading" class="empty">
+      <Inbox />
       <p>{{ filter === "all" ? t.emptyAll : t.emptyFilter }}</p>
     </div>
   </main>

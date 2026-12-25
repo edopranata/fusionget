@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Download } from "../api";
+import { percentOf } from "../useDownload";
 
 const props = defineProps<{ download: Download }>();
 
-const percent = computed(() => {
-  const { status, total, downloaded, partsDone, partsTotal } = props.download;
-  if (status === "completed") return 100;
-  if (partsTotal) return (partsDone / partsTotal) * 100;
-  return total ? Math.min(100, (downloaded / total) * 100) : 0;
-});
+const percent = computed(() => percentOf(props.download) ?? 0);
 /** Tiap koneksi digambar di posisinya sendiri di dalam file. */
 const parts = computed(() => {
   const { segments, total, status } = props.download;

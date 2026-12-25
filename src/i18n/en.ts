@@ -14,6 +14,18 @@ export const en = {
   emptyAll: "No downloads yet. Add a URL to get started.",
   emptyFilter: "No downloads here.",
 
+  view: "View",
+  views: { list: "List", table: "Table", cards: "Cards" },
+  columns: {
+    name: "Name",
+    progress: "Status",
+    size: "Size",
+    speed: "Speed",
+    timeLeft: "Time left",
+    added: "Added",
+    actions: "Actions",
+  },
+
   open: "Open",
   showInFolder: "Show in folder",
   pause: "Pause",
@@ -21,7 +33,7 @@ export const en = {
   retry: "Try again",
   startOver: "Start over",
   remove: "Remove",
-  progress: (done: string, total: string, percent: number) => `${done} of ${total} (${percent}%)`,
+  progress: (done: string, total: string) => `${done} of ${total}`,
   speed: (size: string) => `${size}/s`,
   remaining: (time: string) => `${time} left`,
   activeSegments: (n: number) => (n === 1 ? "1 active segment" : `${n} active segments`),

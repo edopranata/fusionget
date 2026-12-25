@@ -13,6 +13,7 @@
     "test": "npm run ffmpeg && cargo test -p fusionget-core -p fusionget-host"
   },
   "dependencies": {
+    "@lucide/vue": "^1.96.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "vue": "^3.5.48"
