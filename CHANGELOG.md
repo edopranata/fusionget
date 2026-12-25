@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Features
 
 - The app is now in English and Indonesian. It follows your system's language; you can choose another one in Settings.
@@ -14,6 +16,14 @@
 ### Fixes
 
 - The extension shows errors from the app in the browser's language instead of always in Indonesian.
+
+### Good to know
+
+- FusionGet 0.1.0 offers this update when you open it. The extension does not update itself: unzip `fusionget-extension-0.2.0.zip` over the old folder and reload it in `chrome://extensions`.
+- Tested by hand on macOS only. The Windows and Linux packages pass the automated tests but have not been tried on real computers. On Linux with Wayland, the mini window may not stay on top.
+- The packages have no Apple or Microsoft certificate, so the system warns you the first time:
+  - **macOS:** open FusionGet once, then go to System Settings › Privacy & Security and choose *Open Anyway*.
+  - **Windows:** in the SmartScreen window choose *More info › Run anyway*.
 
 ## [0.1.0] - 2026-12-25
 
