@@ -56,7 +56,10 @@ input{accent-color:var(--sun);width:130px;height:32px}
 .alt{background:light-dark(#dff1ef,#10302f)}
 .split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:36px 64px;align-items:start}
 .split p{margin-top:14px}
-pre{margin:0;padding:22px;overflow-x:auto;border-radius:10px;background:var(--deep);color:#e9fffd;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace}
+.get{list-style:none;margin:0;padding:0;border-top:2px solid currentColor}
+.get a{display:block;padding:15px 4px;border-bottom:1px solid var(--line);text-decoration:none}
+.get a:hover{background:light-dark(#dff1ef,#10302f)}
+.get b{display:inline-block;width:6em}
 footer{background:var(--deep);color:#d9eeec;font-size:15px}
 footer.band{padding-block:32px;display:flex;flex-wrap:wrap;gap:10px 32px}
 footer span{margin-right:auto}
@@ -89,15 +92,15 @@ footer span{margin-right:auto}
   <nav>
     <b><img src="icon.svg" width="34" height="34" alt="">FusionGet</b>
     <a href="#features"><span data-l="en">Features</span><span data-l="id">Fitur</span></a>
-    <a href="#build"><span data-l="en">Build</span><span data-l="id">Bangun</span></a>
+    <a href="#download"><span data-l="en">Download</span><span data-l="id">Unduh</span></a>
     <a href="https://github.com/edopranata/fusionget">GitHub</a>
     <button id="lang" type="button"><span data-l="en" lang="id">Bahasa Indonesia</span><span data-l="id" lang="en">English</span></button>
   </nav>
   <h1><span data-l="en">Every connection keeps working until the file is done</span><span data-l="id">Semua koneksi bekerja sampai file selesai</span></h1>
   <p class="lead"><span data-l="en">FusionGet is an open-source download manager for the desktop. It splits a file into parts, downloads them together and resumes safely, even after a crash.</span><span data-l="id">FusionGet adalah download manager desktop open source. File dibagi menjadi beberapa bagian, diunduh bersamaan, dan bisa dilanjutkan dengan aman, bahkan setelah aplikasi mati mendadak.</span></p>
   <div class="go">
+    <a href="#download"><span data-l="en">Download</span><span data-l="id">Unduh</span></a>
     <a href="https://github.com/edopranata/fusionget"><span data-l="en">View on GitHub</span><span data-l="id">Lihat di GitHub</span></a>
-    <a href="#build"><span data-l="en">Build it yourself</span><span data-l="id">Bangun sendiri</span></a>
   </div>
   <div class="sim">
     <div class="file" id="file" aria-hidden="true"></div>
@@ -125,20 +128,25 @@ footer span{margin-right:auto}
     <li><h3><span data-l="en">Queue and speed limit</span><span data-l="id">Antrean dan batas kecepatan</span></h3><p><span data-l="en">Choose how many downloads run together and how much bandwidth they may share.</span><span data-l="id">Atur berapa unduhan yang berjalan bersamaan dan total kecepatan yang boleh dipakai.</span></p></li>
     <li><h3><span data-l="en">Saves streaming video</span><span data-l="id">Simpan video streaming</span></h3><p><span data-l="en">Finds HLS and DASH video on the page and saves it as MP4 in the quality you pick. No DRM, live streams or YouTube.</span><span data-l="id">Menemukan video HLS dan DASH di halaman lalu menyimpannya sebagai MP4 sesuai kualitas pilihan. Tidak untuk DRM, siaran langsung, atau YouTube.</span></p></li>
     <li><h3><span data-l="en">Stays in the tray</span><span data-l="id">Tetap jalan di tray</span></h3><p><span data-l="en">Close the window and downloads continue. Pause or resume all of them from the tray menu.</span><span data-l="id">Tutup jendelanya, unduhan tetap berjalan. Jeda atau lanjutkan semuanya dari menu tray.</span></p></li>
-    <li><h3><span data-l="en">Works with your browser</span><span data-l="id">Terhubung ke browser</span></h3><p><span data-l="en">The extension for Chrome, Edge and Brave hands downloads over, logins included. For now you load it by hand from the source folder.</span><span data-l="id">Ekstensi untuk Chrome, Edge, dan Brave menyerahkan unduhan, termasuk yang butuh login. Untuk saat ini dipasang manual dari folder sumber.</span></p></li>
+    <li><h3><span data-l="en">Works with your browser</span><span data-l="id">Terhubung ke browser</span></h3><p><span data-l="en">The extension for Chrome, Edge and Brave hands downloads over, logins included. For now you load it by hand from the release files.</span><span data-l="id">Ekstensi untuk Chrome, Edge, dan Brave menyerahkan unduhan, termasuk yang butuh login. Untuk saat ini dipasang manual dari berkas rilis.</span></p></li>
   </ul>
 </section>
 
-<section id="build" class="band split">
+<section id="download" class="band split">
   <div>
-    <h2><span data-l="en">Early version, build from source</span><span data-l="id">Versi awal, bangun dari kode sumber</span></h2>
-    <p><span data-l="en">Version 0.1 has been tested on macOS. Windows and Linux are supported targets, but the app has not been tried on real machines there yet. There are no signed installers so far.</span><span data-l="id">Versi 0.1 sudah diuji di macOS. Windows dan Linux termasuk target, tetapi aplikasinya belum dicoba di perangkat aslinya. Installer bertanda tangan belum tersedia.</span></p>
-    <p><span data-l="en">You need stable Rust, Node 22+ and the</span><span data-l="id">Anda butuh Rust stabil, Node 22+, dan</span> <a href="https://v2.tauri.app/start/prerequisites/"><span data-l="en">Tauri prerequisites</span><span data-l="id">prasyarat Tauri</span></a>.</p>
+    <h2><span data-l="en">Download FusionGet 0.1</span><span data-l="id">Unduh FusionGet 0.1</span></h2>
+    <p><span data-l="en">An early version, tested by hand on macOS only. The Windows and Linux packages pass the automated tests but have not been tried on real computers yet.</span><span data-l="id">Ini versi awal yang baru dicoba langsung di macOS. Paket Windows dan Linux lolos tes otomatis, tetapi belum dicoba di komputer sungguhan.</span></p>
+    <p><span data-l="en">The packages have no Apple or Microsoft certificate yet, so your system warns you the first time. On macOS choose Open Anyway in System Settings › Privacy &amp; Security. On Windows choose More info › Run anyway.</span><span data-l="id">Paketnya belum memakai sertifikat Apple atau Microsoft, jadi sistem akan memberi peringatan saat pertama dibuka. Di macOS, pilih Open Anyway di System Settings › Privacy &amp; Security. Di Windows, pilih More info › Run anyway.</span></p>
+    <p><a href="https://github.com/edopranata/fusionget/releases/latest"><span data-l="en">Browser extension, checksums and release notes</span><span data-l="id">Ekstensi browser, checksum, dan catatan rilis</span></a></p>
   </div>
-  <pre tabindex="0"><code>git clone https://github.com/edopranata/fusionget
-cd fusionget
-npm install
-npm run tauri build</code></pre>
+  <ul class="get">
+    <li><a href="https://github.com/edopranata/fusionget/releases/download/v0.1.0/FusionGet-0.1.0-macos-apple-silicon.dmg"><b>macOS</b> Apple Silicon</a></li>
+    <li><a href="https://github.com/edopranata/fusionget/releases/download/v0.1.0/FusionGet-0.1.0-macos-intel.dmg"><b>macOS</b> Intel</a></li>
+    <li><a href="https://github.com/edopranata/fusionget/releases/download/v0.1.0/FusionGet-0.1.0-windows-x64-setup.exe"><b>Windows</b> 10/11, x64</a></li>
+    <li><a href="https://github.com/edopranata/fusionget/releases/download/v0.1.0/FusionGet-0.1.0-linux-x64.AppImage"><b>Linux</b> AppImage, x64</a></li>
+    <li><a href="https://github.com/edopranata/fusionget/releases/download/v0.1.0/FusionGet-0.1.0-linux-x64.deb"><b>Linux</b> Debian/Ubuntu, x64</a></li>
+    <li><a href="https://github.com/edopranata/fusionget/releases/download/v0.1.0/FusionGet-0.1.0-linux-x64.rpm"><b>Linux</b> Fedora, x64</a></li>
+  </ul>
 </section>
 </main>
 
@@ -167,7 +175,7 @@ npm run tauri build</code></pre>
       seen.unobserve(e.target);
     }
   }, { rootMargin: "0px 0px -8% 0px" });
-  document.querySelectorAll("main h2, main section > p, .split p, .facts li, .app img, pre").forEach((el) => {
+  document.querySelectorAll("main h2, main section > p, .split p, .facts li, .app img, .get li").forEach((el) => {
     if (el.matches(".facts li")) el.style.setProperty("--d", ([...el.parentNode.children].indexOf(el) % 3) * 0.12 + "s");
     el.classList.add("show");
     seen.observe(el);
