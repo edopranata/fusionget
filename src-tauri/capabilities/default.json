@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Izin minimum untuk jendela utama",
-  "windows": ["main"],
+  "description": "Izin minimum untuk jendela utama dan mode mini",
+  "windows": ["main", "mini"],
   "permissions": ["core:default", "core:window:allow-set-theme", "dialog:allow-open"]
 }

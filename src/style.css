@@ -153,6 +153,18 @@ dd.url button { margin: -4px 0; padding: 4px; border-color: transparent; backgro
 .segments .cell { display: flex; align-items: center; gap: 8px; }
 .segments .bar { flex: 1; height: 4px; margin: 0; }
 
+[data-window="mini"] #app { grid-template-columns: minmax(0, 1fr); }
+[data-window="mini"] header { gap: 2px; padding: 6px 8px 6px 14px; }
+[data-window="mini"] header button { border-color: transparent; background: none; color: var(--muted); }
+[data-window="mini"] header button:hover { background: var(--side); color: var(--text); }
+[data-window="mini"] .banner { padding: 6px 8px 6px 14px; }
+.total { margin-right: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mini-row { display: flex; align-items: center; gap: 6px; padding: 8px 8px 9px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.mini-row .text { flex: 1; min-width: 0; }
+.mini-row .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-row .meta { gap: 0 10px; font-size: 12px; }
+.mini-row .bar { height: 4px; margin-top: 4px; }
+
 .bar { position: relative; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line); }
 .bar i { position: absolute; inset-block: 0; background: var(--accent); }
 .bar.paused i, .bar.queued i { background: var(--muted); }

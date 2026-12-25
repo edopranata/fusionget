@@ -26,6 +26,10 @@ export const en = {
     actions: "Actions",
   },
 
+  miniMode: "Mini mode",
+  leaveMini: "Back to full window",
+  emptyMini: "Nothing is downloading.",
+
   open: "Open",
   showInFolder: "Show in folder",
   pause: "Pause",

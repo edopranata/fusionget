@@ -28,6 +28,10 @@ export const id: Messages = {
     actions: "Tindakan",
   },
 
+  miniMode: "Mode mini",
+  leaveMini: "Kembali ke jendela penuh",
+  emptyMini: "Tidak ada unduhan berjalan.",
+
   open: "Buka",
   showInFolder: "Lihat folder",
   pause: "Jeda",

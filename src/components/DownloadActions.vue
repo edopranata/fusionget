@@ -5,7 +5,7 @@ import { api, type Download } from "../api";
 import { t } from "../i18n";
 import { attempt } from "../store";
 
-const props = defineProps<{ download: Download }>();
+const props = defineProps<{ download: Download; /** Hanya aksi utamanya. */ compact?: boolean }>();
 const emit = defineEmits<{ remove: [] }>();
 
 const actions = computed(() => {
@@ -36,7 +36,7 @@ const actions = computed(() => {
 <template>
   <div class="actions" @click.stop>
     <button
-      v-for="action in actions"
+      v-for="action in compact ? actions.slice(0, 1) : actions"
       :key="action.label"
       class="icon"
       :title="action.label"

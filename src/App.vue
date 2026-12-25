@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, CircleCheck, CirclePause, Clock, Download as DownloadIcon, Inbox, Pause, Play, Plus, Settings2, X } from "@lucide/vue";
+import { CircleAlert, CircleCheck, CirclePause, Clock, Download as DownloadIcon, Inbox, Pause, PictureInPicture2, Play, Plus, Settings2, X } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
 import { api, type Download, type Settings, type Status } from "./api";
 import AddDialog from "./components/AddDialog.vue";
@@ -12,9 +12,10 @@ import SettingsDialog from "./components/SettingsDialog.vue";
 import UpdateBanner from "./components/UpdateBanner.vue";
 import ViewSwitch from "./components/ViewSwitch.vue";
 import { bytes } from "./format";
-import { errorText, language, systemLanguage, t } from "./i18n";
+import { errorText, language, t } from "./i18n";
 import { isSelected, selected, toggle } from "./selection";
-import { attempt, connect, failure, sorted, totalSpeed } from "./store";
+import { start } from "./start";
+import { attempt, failure, sorted, totalSpeed } from "./store";
 import { view } from "./view";
 
 type Filter = Status | "all";
@@ -45,11 +46,7 @@ function saved(value: Settings) {
 
 onMounted(() =>
   attempt(async () => {
-    const [loaded, system] = await Promise.all([api.settings(), api.systemLanguage()]);
-    systemLanguage.value = system;
-    language.value = loaded.language;
-    settings.value = loaded;
-    await connect();
+    await start((loaded) => (settings.value = loaded));
     loading.value = false;
   }),
 );
@@ -73,6 +70,7 @@ onMounted(() =>
       <button :aria-label="t.resumeAll" :title="t.resumeAll" @click="attempt(api.resumeAll)"><Play /> <span class="label">{{ t.resumeAll }}</span></button>
       <span class="speed">{{ t.speed(bytes(totalSpeed)) }}</span>
       <ViewSwitch />
+      <button class="icon" :aria-label="t.miniMode" :title="t.miniMode" @click="attempt(api.openMini)"><PictureInPicture2 /></button>
     </header>
     <UpdateBanner />
     <p v-if="failure" class="error banner" role="alert">

@@ -8,6 +8,7 @@
 - Downloads can be shown as a list, a sortable table or cards. The app remembers your choice.
 - Select a download to see its details: address, folder, every segment and a graph of its speed.
 - Choose a light or dark theme in Settings, or follow the system.
+- Mini mode: a small window that stays on top and shows the downloads in progress.
 - New icons throughout the app.
 
 ### Fixes
