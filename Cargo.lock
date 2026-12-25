@@ -1137,7 +1137,7 @@ dependencies = [
 
 [[package]]
 name = "fusionget"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "dirs",
  "fusionget-core",
@@ -1157,7 +1157,7 @@ dependencies = [
 
 [[package]]
 name = "fusionget-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "aes",
  "cbc",
@@ -1177,7 +1177,7 @@ dependencies = [
 
 [[package]]
 name = "fusionget-host"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "fusionget-ipc",
  "serde_json",
@@ -1186,7 +1186,7 @@ dependencies = [
 
 [[package]]
 name = "fusionget-ipc"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "dirs",
  "serde",

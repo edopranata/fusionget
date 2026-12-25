@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
+### Fixes
+
+- Long HLS and DASH videos no longer fail with "Too many open files" once every part is downloaded. Retrying a failed download reuses the parts already on disk.
+
+### Good to know
+
+- FusionGet 0.1.0 and 0.2.0 offer this update when you open them. The extension itself has not changed since 0.2.0.
+- To rescue a video that failed this way, update and choose *Try again*. If its address has expired, start the download again from the page.
+- The packages have no Apple or Microsoft certificate, so the system warns you the first time:
+  - **macOS:** open FusionGet once, then go to System Settings › Privacy & Security and choose *Open Anyway*.
+  - **Windows:** in the SmartScreen window choose *More info › Run anyway*.
+
 ## [0.2.0] - 2026-12-25
 
 ### Features
